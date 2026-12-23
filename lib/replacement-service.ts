@@ -7,7 +7,16 @@ const TERMINAL_STATUSES = [ASSET_STATUS.DISPOSED, ASSET_STATUS.DONATED, ASSET_ST
 export async function syncReplacementForAsset(assetId: string) {
   const asset = await db.asset.findUnique({
     where: { id: assetId },
-    include: { category: true },
+    select: {
+      id: true,
+      isActive: true,
+      status: true,
+      organizationId: true,
+      categoryId: true,
+      purchaseDate: true,
+      purchaseCost: true,
+      category: { select: { replacementYears: true, disposalGraceMonths: true } },
+    },
   });
   if (!asset) return;
 
@@ -68,17 +77,88 @@ export async function syncReplacementForAsset(assetId: string) {
 }
 
 export async function recomputeReplacementForOrg(organizationId: string, branchId?: string | null) {
-  const assets = await db.asset.findMany({
-    where: {
-      organizationId,
-      isActive: true,
-      status: { notIn: [...TERMINAL_STATUSES] },
-      ...(branchId ? { branchId } : {}),
-    },
-    select: { id: true },
-    take: 500,
+  const [assets, policies] = await Promise.all([
+    db.asset.findMany({
+      where: {
+        organizationId,
+        isActive: true,
+        status: { notIn: [...TERMINAL_STATUSES] },
+        ...(branchId ? { branchId } : {}),
+      },
+      select: {
+        id: true,
+        categoryId: true,
+        purchaseDate: true,
+        purchaseCost: true,
+        category: { select: { replacementYears: true, disposalGraceMonths: true } },
+      },
+      take: 500,
+    }),
+    db.replacementPolicy.findMany({
+      where: { organizationId },
+      select: {
+        categoryId: true,
+        isDefault: true,
+        replacementYears: true,
+        disposalGraceMonths: true,
+      },
+    }),
+  ]);
+
+  if (!assets.length) return;
+
+  const policyByCategory = new Map(policies.map((policy) => [policy.categoryId, policy]));
+  const defaultPolicy = policies.find((policy) => policy.isDefault) ?? null;
+  const now = new Date();
+  const assetIds = assets.map((asset) => asset.id);
+
+  const evaluations = assets.map((asset) => {
+    const policy = policyByCategory.get(asset.categoryId) ?? defaultPolicy;
+    const result = evaluateReplacement({
+      purchaseDate: asset.purchaseDate,
+      replacementYears: policy?.replacementYears ?? asset.category.replacementYears,
+      disposalGraceMonths: policy?.disposalGraceMonths ?? asset.category.disposalGraceMonths,
+      estimatedReplacementCost: Number(asset.purchaseCost),
+    });
+    return { assetId: asset.id, result };
   });
-  for (const asset of assets) {
-    await syncReplacementForAsset(asset.id);
-  }
+
+  const overdueIds = evaluations
+    .filter((row) => row.result.state === RECOMMENDATION_STATE.OVERDUE && now >= row.result.disposalEligibleDate)
+    .map((row) => row.assetId);
+
+  const existingDisposals = overdueIds.length
+    ? await db.disposalRecommendation.findMany({
+        where: { assetId: { in: overdueIds } },
+        select: { assetId: true },
+        distinct: ["assetId"],
+      })
+    : [];
+  const assetsWithDisposal = new Set(existingDisposals.map((row) => row.assetId));
+
+  await db.$transaction([
+    db.replacementEvaluation.deleteMany({ where: { assetId: { in: assetIds } } }),
+    db.replacementEvaluation.createMany({
+      data: evaluations.map(({ assetId, result }) => ({
+        assetId,
+        expectedEndOfLifeDate: result.expectedEndOfLifeDate,
+        recommendedReplaceDate: result.recommendedReplaceDate,
+        disposalEligibleDate: result.disposalEligibleDate,
+        state: result.state,
+        estimatedReplacementCost: result.estimatedReplacementCost,
+      })),
+    }),
+    ...(overdueIds
+      .filter((assetId) => !assetsWithDisposal.has(assetId))
+      .map((assetId) =>
+        db.disposalRecommendation.create({
+          data: {
+            assetId,
+            state: RECOMMENDATION_STATE.OVERDUE,
+            recommendedAt: now,
+            reason: "Asset exceeded end-of-life and disposal grace period.",
+          },
+        }),
+      )),
+  ]);
 }

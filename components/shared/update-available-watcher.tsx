@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { API_ROUTES } from "@/constants";
+import { useAdaptivePollInterval } from "@/hooks/use-adaptive-poll-interval";
+import { useIntervalWhenVisible } from "@/hooks/use-interval-when-visible";
 import { notifyUpdateAvailable } from "@/lib/update-available";
 
 const POLL_MS = 2 * 60 * 1000;
@@ -23,44 +25,33 @@ async function fetchBuildId(): Promise<string | null> {
 export function UpdateAvailableWatcher() {
   const initialBuildId = useRef<string | null>(null);
   const notified = useRef(false);
+  const [watching, setWatching] = useState(true);
+  const pollMs = useAdaptivePollInterval({ baseMs: POLL_MS });
+
+  const check = useCallback(async () => {
+    if (notified.current) return;
+    const buildId = await fetchBuildId();
+    if (!buildId) return;
+
+    if (!initialBuildId.current) {
+      initialBuildId.current = buildId;
+      return;
+    }
+
+    if (buildId !== initialBuildId.current) {
+      notified.current = true;
+      setWatching(false);
+      notifyUpdateAvailable();
+    }
+  }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    let intervalId: ReturnType<typeof setInterval> | undefined;
-
-    const check = async () => {
-      if (cancelled || notified.current || document.hidden) return;
-      const buildId = await fetchBuildId();
-      if (!buildId || cancelled) return;
-
-      if (!initialBuildId.current) {
-        initialBuildId.current = buildId;
-        return;
-      }
-
-      if (buildId !== initialBuildId.current) {
-        notified.current = true;
-        notifyUpdateAvailable();
-        if (intervalId) clearInterval(intervalId);
-      }
-    };
-
     void check();
-    intervalId = setInterval(() => {
-      void check();
-    }, POLL_MS);
+  }, [check]);
 
-    const onVisible = () => {
-      if (document.visibilityState === "visible") void check();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-
-    return () => {
-      cancelled = true;
-      if (intervalId) clearInterval(intervalId);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, []);
+  useIntervalWhenVisible(() => {
+    void check();
+  }, pollMs, watching);
 
   return null;
 }

@@ -65,21 +65,26 @@ export async function buildExecutiveOverview(
   scope: Scope,
 ): Promise<ReportDataPayload> {
   const where = assetFilters(input, scope);
-  const [totalAssets, assets, openExceptions, replacementDue, verified] = await Promise.all([
+  const goodConditions = [ASSET_CONDITION.NEW, ASSET_CONDITION.EXCELLENT, ASSET_CONDITION.GOOD];
+  const [
+    totalAssets,
+    totals,
+    assigned,
+    goodCondition,
+    conditionGroups,
+    categoryGroups,
+    branchGroups,
+    openExceptions,
+    replacementDue,
+    verified,
+  ] = await Promise.all([
     db.asset.count({ where }),
-    db.asset.findMany({
-      where,
-      select: {
-        purchaseCost: true,
-        condition: true,
-        status: true,
-        custodianId: true,
-        category: { select: { name: true } },
-        branch: { select: { name: true } },
-        department: { select: { name: true } },
-      },
-      take: 5000,
-    }),
+    db.asset.aggregate({ where, _sum: { purchaseCost: true } }),
+    db.asset.count({ where: { ...where, custodianId: { not: null } } }),
+    db.asset.count({ where: { ...where, condition: { in: goodConditions } } }),
+    db.asset.groupBy({ by: ["condition"], where, _count: { _all: true } }),
+    db.asset.groupBy({ by: ["categoryId"], where, _count: { _all: true } }),
+    db.asset.groupBy({ by: ["branchId"], where, _count: { _all: true } }),
     db.assetException.count({
       where: {
         organizationId: requireOrganizationId(session),
@@ -102,20 +107,23 @@ export async function buildExecutiveOverview(
     }),
   ]);
 
-  const totalValue = assets.reduce((sum, a) => sum + Number(a.purchaseCost), 0);
-  const goodConditions = new Set<string>([
-    ASSET_CONDITION.NEW,
-    ASSET_CONDITION.EXCELLENT,
-    ASSET_CONDITION.GOOD,
+  const [categories, branches] = await Promise.all([
+    categoryGroups.length
+      ? db.category.findMany({
+          where: { id: { in: categoryGroups.map((row) => row.categoryId) } },
+          select: { id: true, name: true },
+        })
+      : Promise.resolve([]),
+    branchGroups.length
+      ? db.branch.findMany({
+          where: { id: { in: branchGroups.map((row) => row.branchId) } },
+          select: { id: true, name: true },
+        })
+      : Promise.resolve([]),
   ]);
-  const goodCondition = assets.filter((a) => goodConditions.has(a.condition)).length;
-  const assigned = assets.filter((a) => a.custodianId).length;
-  const byCategory = new Map<string, number>();
-  const byBranch = new Map<string, number>();
-  for (const asset of assets) {
-    byCategory.set(asset.category.name, (byCategory.get(asset.category.name) ?? 0) + 1);
-    byBranch.set(asset.branch.name, (byBranch.get(asset.branch.name) ?? 0) + 1);
-  }
+  const categoryName = new Map(categories.map((row) => [row.id, row.name]));
+  const branchName = new Map(branches.map((row) => [row.id, row.name]));
+  const totalValue = Number(totals._sum.purchaseCost ?? 0);
 
   return {
     ...baseMeta(input, scope.scopeName),
@@ -135,23 +143,20 @@ export async function buildExecutiveOverview(
       { Metric: "Open Exceptions", Value: openExceptions },
       { Metric: "Assets Requiring Attention", Value: openExceptions + replacementDue },
     ],
-    performanceRows: Object.entries(
-      assets.reduce<Record<string, number>>((acc, a) => {
-        const key = labelCondition(a.condition);
-        acc[key] = (acc[key] ?? 0) + 1;
-        return acc;
-      }, {}),
-    ).map(([Condition, Count]) => ({ Condition, Count })),
+    performanceRows: conditionGroups.map((row) => ({
+      Condition: labelCondition(row.condition),
+      Count: row._count._all,
+    })),
     highlightRows: [
-      ...[...byCategory.entries()].slice(0, 10).map(([Category, Count]) => ({
+      ...categoryGroups.slice(0, 10).map((row) => ({
         Highlight: "Category concentration",
-        Detail: Category,
-        Value: Count,
+        Detail: categoryName.get(row.categoryId) ?? row.categoryId,
+        Value: row._count._all,
       })),
-      ...[...byBranch.entries()].slice(0, 10).map(([Branch, Count]) => ({
+      ...branchGroups.slice(0, 10).map((row) => ({
         Highlight: "Branch distribution",
-        Detail: Branch,
-        Value: Count,
+        Detail: branchName.get(row.branchId) ?? row.branchId,
+        Value: row._count._all,
       })),
       { Highlight: "Replacement candidates", Detail: "Approaching or overdue", Value: replacementDue },
     ],
@@ -166,14 +171,26 @@ export async function buildAssetRegister(
   const where = assetFilters(input, scope);
   const assets = await db.asset.findMany({
     where,
-    include: {
-      category: true,
-      branch: true,
-      department: true,
-      room: true,
-      shelf: true,
-      custodian: true,
-      photos: { take: 1 },
+    select: {
+      ain: true,
+      name: true,
+      serialNumber: true,
+      manufacturer: true,
+      modelName: true,
+      purchaseDate: true,
+      purchaseCost: true,
+      condition: true,
+      status: true,
+      description: true,
+      custodianId: true,
+      roomId: true,
+      category: { select: { name: true } },
+      branch: { select: { name: true } },
+      department: { select: { name: true } },
+      room: { select: { name: true } },
+      shelf: { select: { name: true } },
+      custodian: { select: { name: true } },
+      photos: { take: 1, select: { id: true } },
     },
     orderBy: { name: "asc" },
     take: 10000,
@@ -257,11 +274,17 @@ export async function buildAccountabilityMovement(
   const [assignedAssets, movements, unassigned] = await Promise.all([
     db.asset.findMany({
       where: { ...where, custodianId: { not: null } },
-      include: {
-        custodian: { include: { staffProfile: true, branch: true } },
-        branch: true,
-        department: true,
-        acknowledgements: { orderBy: [{ status: "desc" }, { createdAt: "desc" }], take: 1 },
+      select: {
+        ain: true,
+        name: true,
+        custodian: { select: { name: true, staffProfile: { select: { employeeCode: true } } } },
+        branch: { select: { name: true } },
+        department: { select: { name: true } },
+        acknowledgements: {
+          orderBy: [{ status: "desc" }, { createdAt: "desc" }],
+          take: 1,
+          select: { status: true, method: true, acceptedAt: true },
+        },
       },
       take: 5000,
     }),
@@ -354,20 +377,26 @@ export async function buildPhysicalVerification(
       ],
       ...(scope.branchId ? { branchIds: { has: scope.branchId } } : {}),
     },
-    include: {
-      snapshots: { select: { id: true } },
+    select: {
+      name: true,
+      startDate: true,
+      endDate: true,
+      _count: { select: { snapshots: true } },
       verifications: {
-        include: { asset: { select: { branchId: true, branch: { select: { name: true } } } }, verifiedBy: true },
+        select: {
+          outcome: true,
+          verifiedById: true,
+          verifiedBy: { select: { name: true } },
+        },
       },
-      exceptions: true,
-      assignments: { include: { user: true } },
+      exceptions: { select: { type: true, status: true, description: true, identifiedAt: true } },
     },
     orderBy: { createdAt: "desc" },
     take: 100,
   });
 
   const verificationSummaryRows = campaigns.map((c) => {
-    const expected = c.snapshots?.length || c.verifications.length;
+    const expected = c._count.snapshots || c.verifications.length;
     const verified = c.verifications.filter((v) => v.outcome === "VERIFIED").length;
     const missing = c.verifications.filter((v) => v.outcome === "NOT_FOUND").length;
     const unregistered = c.verifications.filter((v) => v.outcome === "UNREGISTERED").length;
@@ -434,7 +463,17 @@ export async function buildConditionMaintenanceWarranty(
   const [assets, maintenance] = await Promise.all([
     db.asset.findMany({
       where,
-      include: { branch: true, category: true, department: true },
+      select: {
+        ain: true,
+        name: true,
+        condition: true,
+        status: true,
+        purchaseDate: true,
+        warrantyExpiryDate: true,
+        branch: { select: { name: true } },
+        category: { select: { name: true } },
+        department: { select: { name: true } },
+      },
       take: 5000,
     }),
     db.maintenanceRecord.findMany({
@@ -511,18 +550,31 @@ export async function buildLifecycleReplacementDisposal(
   scope: Scope,
 ): Promise<ReportDataPayload> {
   const where = assetFilters(input, scope);
-  const [assets, replacements, disposals, policies] = await Promise.all([
-    db.asset.findMany({
-      where,
-      include: { category: true, branch: true },
-      take: 5000,
-    }),
+  const [statusGroups, replacements, disposals, policies] = await Promise.all([
+    db.asset.groupBy({ by: ["status"], where, _count: { _all: true } }),
     db.replacementEvaluation.findMany({
       where: {
         asset: where,
         state: { in: [RECOMMENDATION_STATE.APPROACHING, RECOMMENDATION_STATE.OVERDUE] },
       },
-      include: { asset: { include: { category: true, branch: true } } },
+      select: {
+        state: true,
+        estimatedReplacementCost: true,
+        asset: {
+          select: {
+            ain: true,
+            name: true,
+            categoryId: true,
+            purchaseDate: true,
+            purchaseCost: true,
+            depreciationUsefulLifeYears: true,
+            depreciationSalvageValue: true,
+            depreciationMethodOverride: true,
+            category: { select: { name: true } },
+            branch: { select: { name: true } },
+          },
+        },
+      },
       take: 2000,
     }),
     db.assetDisposalRecord.findMany({
@@ -536,17 +588,22 @@ export async function buildLifecycleReplacementDisposal(
     }),
     db.depreciationPolicy.findMany({
       where: { organizationId: requireOrganizationId(session) },
+      select: {
+        categoryId: true,
+        method: true,
+        usefulLifeYears: true,
+        salvagePercent: true,
+        decliningRatePercent: true,
+      },
     }),
   ]);
   const policyByCategory = new Map(policies.map((p) => [p.categoryId, p]));
 
-  const lifecycleRows = Object.entries(
-    assets.reduce<Record<string, number>>((acc, a) => {
-      const key = labelStatus(a.status);
-      acc[key] = (acc[key] ?? 0) + 1;
-      return acc;
-    }, {}),
-  ).map(([Stage, Count]) => ({ Stage, Count }));
+  const assetCount = statusGroups.reduce((sum, row) => sum + row._count._all, 0);
+  const lifecycleRows = statusGroups.map((row) => ({
+    Stage: labelStatus(row.status),
+    Count: row._count._all,
+  }));
 
   const replacementRows = replacements.map((row) => {
     const policy = policyByCategory.get(row.asset.categoryId);
@@ -582,7 +639,7 @@ export async function buildLifecycleReplacementDisposal(
   return {
     ...baseMeta(input, scope.scopeName),
     summary: {
-      Assets: assets.length,
+      Assets: assetCount,
       "Replacement Candidates": replacements.length,
       Disposals: disposals.length,
       "Estimated Replacement Budget": formatReportMoney(
@@ -617,7 +674,7 @@ export async function buildExceptionsRisk(
     include: {
       asset: { select: { ain: true, name: true, branch: { select: { name: true } }, category: { select: { name: true } } } },
       assignedTo: { select: { name: true } },
-      events: { orderBy: { createdAt: "desc" }, take: 1 },
+      events: { orderBy: { createdAt: "desc" }, take: 1, select: { note: true } },
     },
     orderBy: { identifiedAt: "desc" },
     take: 5000,

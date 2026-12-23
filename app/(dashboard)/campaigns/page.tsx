@@ -27,7 +27,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
     ...(q ? { name: { contains: q, mode: "insensitive" as const } } : {}),
   };
 
-  const [campaigns, totalCount, verifiedGroups, branches, departments, categories, regions] = await Promise.all([
+  const [campaigns, totalCount, branches, departments, categories, regions] = await Promise.all([
     db.verificationCampaign.findMany({
       where,
       orderBy: { createdAt: "desc" },
@@ -36,11 +36,6 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
       take,
     }),
     db.verificationCampaign.count({ where }),
-    db.assetVerification.groupBy({
-      by: ["campaignId"],
-      where: { organizationId, outcome: VERIFICATION_OUTCOME.VERIFIED },
-      _count: { _all: true },
-    }),
     db.branch.findMany({ where: { organizationId }, orderBy: { name: "asc" }, select: { id: true, name: true, regionId: true } }),
     db.department.findMany({
       where: { branch: { organizationId } },
@@ -54,6 +49,14 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
     }),
     db.region.findMany({ where: { organizationId }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
+  const campaignIds = campaigns.map((campaign) => campaign.id);
+  const verifiedGroups = campaignIds.length
+    ? await db.assetVerification.groupBy({
+        by: ["campaignId"],
+        where: { organizationId, outcome: VERIFICATION_OUTCOME.VERIFIED, campaignId: { in: campaignIds } },
+        _count: { _all: true },
+      })
+    : [];
   const verifiedByCampaign = new Map(verifiedGroups.map((row) => [row.campaignId, row._count._all]));
 
   return (

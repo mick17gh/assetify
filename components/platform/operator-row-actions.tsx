@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Loader2, MoreHorizontal, UserCheck, UserX } from "lucide-react";
 import { toast } from "sonner";
 import { setOperatorStatusAction } from "@/app/(platform)/organizations/actions";
-import { ConfirmActionDialog } from "@/components/platform/confirm-action-dialog";
+import { ConfirmActionDialog } from "@/components/shared/confirm-action-dialog";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,

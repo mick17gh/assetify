@@ -39,6 +39,7 @@ export function AssetScanProfileCard({
               width={400}
               height={170}
               className="h-[160px] w-full rounded-lg border border-navy-100 object-cover"
+              unoptimized
             />
           ) : (
             <div className="flex h-[160px] items-center justify-center rounded-lg border border-navy-100 bg-white text-sm text-navy-900/55">

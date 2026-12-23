@@ -619,8 +619,12 @@ export function UsageManualContent() {
           <li>Create users with name, email, temporary password, role, and branch</li>
           <li>Assign roles: Admin, Manager, Staff, or Finance</li>
           <li>Activate or deactivate access</li>
+          <li>Delete a user who has no assigned assets or activity history</li>
         </ul>
-        <p>Deactivated users should not be able to sign in. Prefer linking each non-admin user to a branch.</p>
+        <p>
+          Deactivated users should not be able to sign in. Prefer linking each non-admin user to a branch. Deactivate,
+          reactivate, and delete ask for confirmation before they run.
+        </p>
       </Section>
 
       <Section id="settings" title="Settings">

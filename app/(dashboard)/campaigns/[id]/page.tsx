@@ -56,21 +56,46 @@ export default async function CampaignDetailPage({
   });
   if (!campaign) notFound();
 
+  const needsWriteCatalogs = canWrite;
+  const needsOfficerSeed = canWrite && campaign.status === CAMPAIGN_STATUS.DRAFT;
   const [stats, branches, departments, categories, officerSeed, regions, branchProgress, scopeAssets, scopeTotal, assigned, pendingInvestigation] = await Promise.all([
     getCampaignStats(campaign.id, organizationId),
-    db.branch.findMany({ where: { organizationId }, orderBy: { name: "asc" }, select: { id: true, name: true, regionId: true } }),
-    db.department.findMany({
-      where: { branch: { organizationId } },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true },
-    }),
-    db.category.findMany({
-      where: { organizationId },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true },
-    }),
-    getRecentUsersForPicker({ organizationId }),
-    db.region.findMany({ where: { organizationId }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    needsWriteCatalogs
+      ? db.branch.findMany({ where: { organizationId }, orderBy: { name: "asc" }, select: { id: true, name: true, regionId: true } })
+      : campaign.branchIds.length
+        ? db.branch.findMany({
+            where: { id: { in: campaign.branchIds } },
+            select: { id: true, name: true, regionId: true },
+          })
+        : Promise.resolve([]),
+    needsWriteCatalogs
+      ? db.department.findMany({
+          where: { branch: { organizationId } },
+          orderBy: { name: "asc" },
+          select: { id: true, name: true },
+        })
+      : campaign.departmentIds.length
+        ? db.department.findMany({
+            where: { id: { in: campaign.departmentIds } },
+            select: { id: true, name: true },
+          })
+        : Promise.resolve([]),
+    needsWriteCatalogs
+      ? db.category.findMany({
+          where: { organizationId },
+          orderBy: { name: "asc" },
+          select: { id: true, name: true },
+        })
+      : campaign.categoryIds.length
+        ? db.category.findMany({
+            where: { id: { in: campaign.categoryIds } },
+            select: { id: true, name: true },
+          })
+        : Promise.resolve([]),
+    needsOfficerSeed ? getRecentUsersForPicker({ organizationId }) : Promise.resolve([]),
+    needsWriteCatalogs && campaign.status === CAMPAIGN_STATUS.DRAFT
+      ? db.region.findMany({ where: { organizationId }, orderBy: { name: "asc" }, select: { id: true, name: true } })
+      : Promise.resolve([]),
     progressByBranch(campaign.id, organizationId),
     db.campaignScopeSnapshot.findMany({
       where: {

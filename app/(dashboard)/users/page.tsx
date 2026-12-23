@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/shared/page-header";
 import { UserAdmin } from "@/components/users/user-admin";
+import { UserRowActions } from "@/components/users/user-row-actions";
 import { db } from "@/lib/db";
 import { getRequiredSession } from "@/lib/session";
 import { getUserScopeWhere, requireOrganizationId } from "@/lib/scoping";
@@ -8,8 +9,10 @@ import { getOptionalQuery, SearchParams } from "@/lib/filters/query";
 import { resolvePagePaginationFromParams } from "@/lib/pagination/page";
 import { TableToolbar } from "@/components/shared/table-toolbar";
 import { TablePagination } from "@/components/shared/table-pagination";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ENUM_LABELS } from "@/constants";
 import { Prisma } from "@/lib/generated/prisma/client";
 
 export default async function UsersPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
@@ -33,7 +36,14 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const [users, totalCount, branches] = await Promise.all([
     db.user.findMany({
       where,
-      include: { branch: true },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        isActive: true,
+        branch: { select: { name: true } },
+      },
       orderBy: { updatedAt: "desc" },
       skip,
       take,
@@ -66,22 +76,43 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                 <TableHead>Role</TableHead>
                 <TableHead>Branch</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {users.map((user) => (
-                <TableRow key={user.id}>
-                  <TableCell>
-                    <Link href={`/staff/${user.id}`} prefetch className="font-medium text-navy-900 hover:underline">
-                      {user.name}
-                    </Link>
+              {users.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="py-8 text-center text-navy-900/60">
+                    No users found.
                   </TableCell>
-                  <TableCell>{user.email}</TableCell>
-                  <TableCell>{user.role}</TableCell>
-                  <TableCell>{user.branch?.name ?? "-"}</TableCell>
-                  <TableCell>{user.isActive ? "Active" : "Inactive"}</TableCell>
                 </TableRow>
-              ))}
+              ) : (
+                users.map((user) => (
+                  <TableRow key={user.id}>
+                    <TableCell>
+                      <Link href={`/staff/${user.id}`} prefetch className="font-medium text-navy-900 hover:underline">
+                        {user.name}
+                      </Link>
+                    </TableCell>
+                    <TableCell>{user.email}</TableCell>
+                    <TableCell>{ENUM_LABELS.userRole[user.role] ?? user.role}</TableCell>
+                    <TableCell>{user.branch?.name ?? "-"}</TableCell>
+                    <TableCell>
+                      <Badge className={user.isActive ? "bg-emerald-100 text-emerald-700" : "bg-zinc-100 text-zinc-600"}>
+                        {user.isActive ? "Active" : "Inactive"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <UserRowActions
+                        userId={user.id}
+                        userName={user.name}
+                        isActive={user.isActive}
+                        isSelf={user.id === session.userId}
+                      />
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
           <TablePagination currentPage={page} totalItems={totalCount} pageSize={pageSize} />

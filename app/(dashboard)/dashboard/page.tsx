@@ -15,11 +15,12 @@ import {
 import { getRequiredSession } from "@/lib/session";
 import { getAssetScopeWhere } from "@/lib/scoping";
 import { isOrgWideRole } from "@/lib/roles";
-import { snapshotCurrentQuarter } from "@/lib/budget-service";
+import { currentQuarterBudget } from "@/lib/budget-service";
 import { countOpenExceptions } from "@/lib/exception-service";
 import { attentionCounts } from "@/lib/attention";
+import { dashboardAssetKpis, dashboardPurchaseYears } from "@/lib/dashboard-stats";
 import { getOptionalQuery, type SearchParams } from "@/lib/filters/query";
-import { getReferenceDataForSession } from "@/lib/reference-data";
+import { getFilterReferenceDataForSession } from "@/lib/reference-data";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -59,19 +60,18 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       : {}),
   };
 
-  const organization = session.organizationId
-    ? await db.organization.findUnique({
-        where: { id: session.organizationId },
-        select: { name: true, maintenanceCostThresholdPercent: true },
-      })
-    : null;
+  const organizationId = session.organizationId;
+  const branchScope = isOrgWideRole(session.role) ? null : session.branchId;
 
-  const [totalAssets, warrantyExpiringSoon, replacementDueQuarter, yearlyBudget, statusGroups, regionGroups, quarterSnapshot, openExceptions, attention, refs, years, pendingAcknowledgements, pendingOnboarding] =
+  const [organization, kpis, replacementDueQuarter, yearlyBudget, statusGroups, regionGroups, quarterSnapshot, openExceptions, refs, years, pendingAcknowledgements, attentionRaw] =
     await Promise.all([
-      db.asset.count({ where: assetScope }),
-      db.asset.count({
-        where: { ...assetScope, isActive: true, warrantyExpiryDate: { gte: now, lte: warrantyDueThreshold } },
-      }),
+      organizationId
+        ? db.organization.findUnique({
+            where: { id: organizationId },
+            select: { name: true, maintenanceCostThresholdPercent: true },
+          })
+        : Promise.resolve(null),
+      dashboardAssetKpis(assetScope, now, warrantyDueThreshold),
       db.replacementEvaluation.count({
         where: {
           asset: assetScope,
@@ -84,15 +84,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       }),
       db.asset.groupBy({ by: ["status"], where: portfolioWhere, _count: { _all: true } }),
       db.asset.groupBy({ by: ["branchId"], where: portfolioWhere, _count: { _all: true } }),
-      session.organizationId
-        ? snapshotCurrentQuarter(session.organizationId, isOrgWideRole(session.role) ? null : session.branchId)
-        : Promise.resolve(null),
-      session.organizationId ? countOpenExceptions(session.organizationId) : Promise.resolve(0),
-      session.organizationId
-        ? attentionCounts(session.organizationId, assetScope, organization?.maintenanceCostThresholdPercent ?? 50)
-        : Promise.resolve(null),
-      getReferenceDataForSession(session),
-      db.asset.findMany({ where: assetScope, select: { purchaseDate: true }, take: 500 }),
+      organizationId ? currentQuarterBudget(organizationId, branchScope) : Promise.resolve(null),
+      organizationId ? countOpenExceptions(organizationId) : Promise.resolve(0),
+      getFilterReferenceDataForSession(session),
+      dashboardPurchaseYears(assetScope),
       db.assignmentAcknowledgement.count({
         where: {
           userId: session.userId,
@@ -100,8 +95,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           asset: assetScope,
         },
       }),
-      db.asset.count({ where: { ...assetScope, status: ASSET_STATUS.PENDING_ONBOARDING } }),
+      organizationId ? attentionCounts(organizationId, assetScope, 50) : Promise.resolve(null),
     ]);
+
+  const attention = attentionRaw
+    ? { ...attentionRaw, thresholdPercent: organization?.maintenanceCostThresholdPercent ?? 50 }
+    : null;
+  const totalAssets = kpis.totalAssets;
+  const warrantyExpiringSoon = kpis.warrantyExpiringSoon;
+  const pendingOnboarding = kpis.pendingOnboarding;
 
   const branchIds = [...new Set(regionGroups.map((item) => item.branchId))];
   const branches = branchIds.length
@@ -122,7 +124,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     ["Under repair", statusCount(ASSET_STATUS.UNDER_REPAIR)],
     ["Pending disposal", statusCount(ASSET_STATUS.PENDING_DISPOSAL)],
   ] as const;
-  const yearOptions = [...new Set(years.map((row) => String(row.purchaseDate.getUTCFullYear())))].sort();
+  const yearOptions = years;
   const emptyAttention = {
     missing: 0,
     unverified: 0,

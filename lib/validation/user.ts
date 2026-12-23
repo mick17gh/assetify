@@ -17,3 +17,12 @@ export const updateUserSchema = z.object({
   branchId: optionalCuid,
   isActive: z.coerce.boolean(),
 });
+
+export const userStatusSchema = z.object({
+  userId: z.string().cuid(),
+  isActive: z.enum(["true", "false"]),
+});
+
+export const deleteUserSchema = z.object({
+  userId: z.string().cuid(),
+});

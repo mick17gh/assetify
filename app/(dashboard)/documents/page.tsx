@@ -8,10 +8,10 @@ import { DOCUMENT_TYPE, ENUM_LABELS } from "@/constants";
 import { db } from "@/lib/db";
 import { getRequiredSession } from "@/lib/session";
 import { getAssetScopeWhere } from "@/lib/scoping";
+import { getFilterReferenceDataForSession } from "@/lib/reference-data";
 import { getOptionalQuery, SearchParams } from "@/lib/filters/query";
 import { resolvePagePaginationFromParams } from "@/lib/pagination/page";
 import { getAssetPickerOptionById, getRecentAssetsForPicker } from "@/lib/assets/picker-search";
-import { getReferenceDataForSession } from "@/lib/reference-data";
 import { TableToolbar } from "@/components/shared/table-toolbar";
 import { TablePagination } from "@/components/shared/table-pagination";
 import { Card, CardContent } from "@/components/ui/card";
@@ -66,7 +66,14 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
   const [docs, totalCount, assetSeed, selectedAsset, refs, totalDocuments] = await Promise.all([
     db.assetDocument.findMany({
       where,
-      include: { asset: { include: { branch: true } } },
+      select: {
+        id: true,
+        assetId: true,
+        displayName: true,
+        documentType: true,
+        fileUrl: true,
+        asset: { select: { name: true, branch: { select: { name: true } } } },
+      },
       orderBy: { createdAt: "desc" },
       skip,
       take,
@@ -78,7 +85,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
     assetFilter && session.organizationId
       ? getAssetPickerOptionById(assetFilter, session.organizationId)
       : Promise.resolve(null),
-    getReferenceDataForSession(session),
+    getFilterReferenceDataForSession(session),
     db.assetDocument.count({ where: { asset: assetScope } }),
   ]);
   const assetSeedWithSelected =

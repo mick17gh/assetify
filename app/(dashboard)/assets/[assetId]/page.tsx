@@ -20,7 +20,6 @@ import { calculateAssetValuation } from "@/lib/depreciation-service";
 import { hasPermission } from "@/lib/permissions";
 import { isOrgWideRole } from "@/lib/roles";
 import { APP_ROUTES, ENUM_LABELS, PERMISSION_KEYS, USER_ROLES } from "@/constants";
-import { getReferenceDataForSession } from "@/lib/reference-data";
 
 export default async function AssetDetailsPage({ params }: { params: Promise<{ assetId: string }> }) {
   const [{ assetId }, session] = await Promise.all([params, getRequiredSession()]);
@@ -28,7 +27,7 @@ export default async function AssetDetailsPage({ params }: { params: Promise<{ a
   const canEditCategoryAndCost = isOrgWideRole(session.role);
   const scope = getAssetScopeWhere(session);
 
-  const [asset, qrEnabled, refs] = await Promise.all([
+  const [asset, qrEnabled, categories] = await Promise.all([
     db.asset.findFirst({
       where: {
         id: assetId,
@@ -50,7 +49,11 @@ export default async function AssetDetailsPage({ params }: { params: Promise<{ a
       },
     }),
     session.organizationId ? isQrLocationScanningEnabled(session.organizationId) : Promise.resolve(false),
-    getReferenceDataForSession(session),
+    db.category.findMany({
+      where: { organizationId: requireOrganizationId(session) },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
   ]);
 
   if (!asset) notFound();
@@ -184,7 +187,7 @@ export default async function AssetDetailsPage({ params }: { params: Promise<{ a
                 leaseMonthlyCost:
                   asset.leaseMonthlyCost != null ? Number(asset.leaseMonthlyCost).toFixed(2) : "",
               }}
-              categories={refs.categories}
+              categories={categories.map((category) => ({ id: category.id, label: category.name }))}
               canEditCategoryAndCost={canEditCategoryAndCost}
               canApproveDisposal={hasPermission(session.role, PERMISSION_KEYS.ASSET_APPROVE)}
               disposalApproval={asset.disposalRecommendations[0]?.approvalStatus ?? null}
@@ -208,6 +211,7 @@ export default async function AssetDetailsPage({ params }: { params: Promise<{ a
                     width={400}
                     height={170}
                     className="h-[170px] w-full rounded-lg border border-navy-100 object-cover"
+                    unoptimized
                     priority
                   />
                 ) : (

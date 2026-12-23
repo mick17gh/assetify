@@ -34,9 +34,12 @@ export default async function StaffListPage({ searchParams }: { searchParams: Pr
   const [staff, totalCount] = await Promise.all([
     db.user.findMany({
       where,
-      include: {
-        branch: true,
-        staffProfile: true,
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        branch: { select: { name: true } },
         _count: { select: { assignedAssets: true } },
       },
       orderBy: { name: "asc" },

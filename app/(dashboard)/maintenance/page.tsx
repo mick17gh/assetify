@@ -47,8 +47,22 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
   const [records, totalCount, assetSeed, totalRecords, openFlags, criticalFlags, latestFlags] = await Promise.all([
     db.maintenanceRecord.findMany({
       where,
-      include: {
-        asset: true,
+      select: {
+        id: true,
+        assetId: true,
+        serviceDate: true,
+        status: true,
+        description: true,
+        notes: true,
+        cost: true,
+        vendorName: true,
+        nextServiceDate: true,
+        reportedDate: true,
+        sentDate: true,
+        actualReturnDate: true,
+        warrantyClaim: true,
+        repairOutcome: true,
+        asset: { select: { name: true, ain: true } },
         documents: { select: { id: true, fileName: true, displayName: true, fileUrl: true }, orderBy: { createdAt: "desc" } },
       },
       orderBy: { serviceDate: "desc" },

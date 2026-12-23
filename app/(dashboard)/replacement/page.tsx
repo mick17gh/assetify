@@ -55,7 +55,14 @@ export default async function ReplacementPage({ searchParams }: { searchParams: 
     db.replacementEvaluation.count({ where: { ...whereBase, state: RECOMMENDATION_STATE.OVERDUE } }),
     db.replacementEvaluation.findMany({
       where: whereBase,
-      include: { asset: true },
+      select: {
+        id: true,
+        assetId: true,
+        state: true,
+        recommendedReplaceDate: true,
+        estimatedReplacementCost: true,
+        asset: { select: { name: true } },
+      },
       orderBy: { recommendedReplaceDate: "asc" },
       skip,
       take,

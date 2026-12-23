@@ -9,7 +9,7 @@ import { getRequiredSession } from "@/lib/session";
 import { hasPermission } from "@/lib/permissions";
 import { isOrgWideRole } from "@/lib/roles";
 import { ASSET_REQUEST_STATUS, ASSET_REQUEST_URGENCY, PERMISSION_KEYS, USER_ROLES } from "@/constants";
-import { getReferenceDataForSession } from "@/lib/reference-data";
+import { getFilterReferenceDataForSession } from "@/lib/reference-data";
 import { getOptionalQuery, SearchParams } from "@/lib/filters/query";
 import { resolvePagePaginationFromParams } from "@/lib/pagination/page";
 import { Prisma } from "@/lib/generated/prisma/client";
@@ -28,8 +28,6 @@ export default async function AssetRequestsPage({ searchParams }: { searchParams
   const urgencyFilter = getOptionalQuery(params, "urgency");
   const branchFilter = getOptionalQuery(params, "branch");
   const { page, pageSize, skip, take } = resolvePagePaginationFromParams(params);
-
-  const reference = await getReferenceDataForSession(session);
 
   const statusValues = Object.values(ASSET_REQUEST_STATUS);
   const urgencyValues = Object.values(ASSET_REQUEST_URGENCY);
@@ -66,7 +64,7 @@ export default async function AssetRequestsPage({ searchParams }: { searchParams
       : {}),
   };
 
-  const [requests, totalCount, assetsForRequest] = await Promise.all([
+  const [requests, totalCount, assetsForRequest, reference] = await Promise.all([
     db.assetRequest.findMany({
       where,
       include: {
@@ -91,6 +89,7 @@ export default async function AssetRequestsPage({ searchParams }: { searchParams
       select: { id: true, name: true, categoryId: true },
       take: 50,
     }),
+    getFilterReferenceDataForSession(session),
   ]);
 
   return (

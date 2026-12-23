@@ -25,35 +25,40 @@ export async function attentionCounts(organizationId: string, scope: Prisma.Asse
   const now = new Date();
   const soon = new Date();
   soon.setDate(soon.getDate() + 90);
-  const unverifiedIds = await unverifiedActiveCampaignAssetIds(organizationId, scope);
   const base = { ...scope, ...ACTIVE_REGISTER };
 
   const [
-    missing,
-    damaged,
+    unverifiedIds,
+    statusGroups,
+    conditionGroups,
     warrantyExpired,
     warrantySoon,
     highMaintenance,
-    underRepair,
     beyondUsefulLife,
-    pendingDisposal,
     unresolvedExceptions,
   ] = await Promise.all([
-    db.asset.count({ where: { ...base, status: ASSET_STATUS.MISSING } }),
-    db.asset.count({ where: { ...base, condition: ASSET_CONDITION.DAMAGED } }),
+    unverifiedActiveCampaignAssetIds(organizationId, scope),
+    db.asset.groupBy({
+      by: ["status"],
+      where: base,
+      _count: { _all: true },
+    }),
+    db.asset.groupBy({
+      by: ["condition"],
+      where: base,
+      _count: { _all: true },
+    }),
     db.asset.count({ where: { ...base, warrantyExpiryDate: { lt: now } } }),
     db.asset.count({ where: { ...base, warrantyExpiryDate: { gte: now, lte: soon } } }),
     db.asset.count({
       where: { ...base, conditionFlags: { some: { title: HIGH_MAINTENANCE_FLAG_TITLE, resolvedAt: null } } },
     }),
-    db.asset.count({ where: { ...base, status: ASSET_STATUS.UNDER_REPAIR } }),
     db.asset.count({
       where: {
         ...base,
         replacementEvaluations: { some: { state: RECOMMENDATION_STATE.OVERDUE } },
       },
     }),
-    db.asset.count({ where: { ...base, status: ASSET_STATUS.PENDING_DISPOSAL } }),
     db.assetException.count({
       where: {
         organizationId,
@@ -61,17 +66,20 @@ export async function attentionCounts(organizationId: string, scope: Prisma.Asse
       },
     }),
   ]);
+  const statusCount = (status: string) => statusGroups.find((row) => row.status === status)?._count._all ?? 0;
+  const conditionCount = (condition: string) =>
+    conditionGroups.find((row) => row.condition === condition)?._count._all ?? 0;
 
   return {
-    missing,
+    missing: statusCount(ASSET_STATUS.MISSING),
     unverified: unverifiedIds.length,
-    damaged,
+    damaged: conditionCount(ASSET_CONDITION.DAMAGED),
     warrantyExpired,
     warrantySoon,
     highMaintenance,
-    underRepair,
+    underRepair: statusCount(ASSET_STATUS.UNDER_REPAIR),
     beyondUsefulLife,
-    pendingDisposal,
+    pendingDisposal: statusCount(ASSET_STATUS.PENDING_DISPOSAL),
     unresolvedExceptions,
     thresholdPercent,
   };
