@@ -17,9 +17,13 @@ import {
   Contact,
   Settings,
   BookOpen,
+  Building2,
+  Shield,
+  FileSpreadsheet,
 } from "lucide-react";
 import { OfflineSyncIndicator } from "@/components/shared/offline-sync-indicator";
 import { LogoutButton } from "@/components/shared/logout-button";
+import { OrgSwitcher } from "@/components/platform/org-switcher";
 import { APP_ROUTES } from "@/constants";
 import { NAV_LINKS } from "@/lib/route-permissions";
 import { hasPermission, type Role } from "@/lib/permissions";
@@ -53,19 +57,37 @@ const iconMap = {
   Staff: Contact,
   Users: Users,
   Settings: Settings,
+  Organizations: Building2,
+  "Provider reports": FileSpreadsheet,
+  Platform: Shield,
 } as const;
 
 export function AppShell({
   children,
   role,
   showUsageManual = false,
+  operator,
 }: {
   children: React.ReactNode;
   role: Role;
   showUsageManual?: boolean;
+  operator?: {
+    organizations: Array<{ id: string; name: string }>;
+    activeOrganizationId: string | null;
+    activeOrganizationName: string | null;
+  };
 }) {
   const pathname = usePathname();
-  const links = NAV_LINKS.filter((link) => hasPermission(role, link.permission));
+  const operatorWithoutOrg = Boolean(operator && !operator.activeOrganizationId);
+  const links = NAV_LINKS.filter((link) => {
+    if (!hasPermission(role, link.permission)) return false;
+    if (!operatorWithoutOrg) return true;
+    return (
+      link.href === APP_ROUTES.ORGANIZATIONS ||
+      link.href === APP_ROUTES.PLATFORM ||
+      link.href === APP_ROUTES.PROVIDER_REPORTS
+    );
+  });
 
   return (
     <SidebarProvider>
@@ -132,6 +154,22 @@ export function AppShell({
           <SidebarTrigger className="size-10 cursor-pointer" />
           <span className="text-base font-semibold tracking-tight text-navy-900">VortAsset</span>
         </header>
+        {operator ? (
+          <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 sm:px-5">
+            <div className="mx-auto flex max-w-7xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-amber-950">
+                {operator.activeOrganizationName
+                  ? `Working in ${operator.activeOrganizationName}`
+                  : "Select an organization to manage tenant data."}
+              </p>
+              <OrgSwitcher
+                organizations={operator.organizations}
+                activeOrganizationId={operator.activeOrganizationId}
+                activeOrganizationName={operator.activeOrganizationName}
+              />
+            </div>
+          </div>
+        ) : null}
         <main className="mx-auto w-full min-w-0 max-w-7xl px-4 py-5 sm:px-5 sm:py-7">{children}</main>
       </SidebarInset>
     </SidebarProvider>

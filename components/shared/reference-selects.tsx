@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
+import { FieldError } from "@/components/shared/field-error";
+import { RequiredMark } from "@/components/shared/form-legend";
 
 export type ReferenceOption = { id: string; label: string; code?: string; regionId?: string };
 
@@ -154,7 +156,10 @@ export function ReferenceSelect({
 
   return (
     <div className="relative min-w-0 space-y-1">
-      <Label htmlFor={name}>{label}</Label>
+      <Label htmlFor={name}>
+        {label}
+        {required ? <RequiredMark /> : null}
+      </Label>
       <FormValueInput name={name} value={selected} required={required} />
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
@@ -195,6 +200,7 @@ export function ReferenceSelect({
           </Command>
         </PopoverContent>
       </Popover>
+      <FieldError name={name} />
     </div>
   );
 }

@@ -9,6 +9,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { PICKER_DEBOUNCE_MS, PICKER_LIMIT, type PickerOption } from "@/lib/lookups/types";
 import { cn } from "@/lib/utils";
+import { FieldError } from "@/components/shared/field-error";
+import { RequiredMark } from "@/components/shared/form-legend";
 
 function filterLocal(options: PickerOption[], query: string, limit: number) {
   const q = query.trim().toLowerCase();
@@ -259,7 +261,10 @@ export function LookupSelect({
 
   return (
     <div className={cn("relative min-w-0 space-y-1", className)}>
-      <Label htmlFor={name}>{label}</Label>
+      <Label htmlFor={name}>
+        {label}
+        {required ? <RequiredMark /> : null}
+      </Label>
       <FormValueInput name={name} value={selected} required={required && !allowNone} />
       <LookupPicker
         value={selected}
@@ -275,6 +280,7 @@ export function LookupSelect({
           onValueChange?.(id);
         }}
       />
+      <FieldError name={name} />
     </div>
   );
 }

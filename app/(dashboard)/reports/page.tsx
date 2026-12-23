@@ -7,6 +7,7 @@ import { canExportReports, canViewReports, getAccessibleReportIds } from "@/lib/
 import { getRequiredSession } from "@/lib/session";
 import { redirect } from "next/navigation";
 import { APP_ROUTES } from "@/constants";
+import { requireOrganizationId } from "@/lib/scoping";
 
 export default async function ReportsPage() {
   const session = await getRequiredSession();
@@ -17,16 +18,17 @@ export default async function ReportsPage() {
 
   const [branches, departments, categories, assetSeed] = await Promise.all([
     db.branch.findMany({
-      where: { organizationId: session.organizationId ?? undefined },
+      where: { organizationId: requireOrganizationId(session) },
       orderBy: { name: "asc" },
       select: { id: true, name: true, code: true },
     }),
     db.department.findMany({
-      where: { branch: { organizationId: session.organizationId ?? undefined } },
+      where: { branch: { organizationId: requireOrganizationId(session) } },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
     db.category.findMany({
+      where: { organizationId: requireOrganizationId(session) },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),

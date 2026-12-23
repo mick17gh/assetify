@@ -9,6 +9,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { db } from "@/lib/db";
 import { getRequiredSession } from "@/lib/session";
 import { updateOrganizationAction } from "../actions";
+import { PendingForm } from "@/components/shared/pending-form";
+import { FormLegend } from "@/components/shared/form-legend";
 
 async function OrganizationForm() {
   const session = await getRequiredSession();
@@ -19,7 +21,10 @@ async function OrganizationForm() {
   return (
     <Card className="border-navy-200 shadow-sm">
       <CardContent className="pt-6">
-        <form action={updateOrganizationAction} className="grid max-w-3xl gap-3 md:grid-cols-2">
+        <PendingForm action={updateOrganizationAction} schemaName="updateOrganization" successMessage="Organization saved." className="grid max-w-3xl gap-3 md:grid-cols-2">
+          <div className="md:col-span-2">
+            <FormLegend />
+          </div>
           <SetupTextField name="name" label="Organization name" required defaultValue={organization?.name ?? ""} />
           <EnumSelect
             name="organizationType"
@@ -34,14 +39,6 @@ async function OrganizationForm() {
             labelKey="organizationIndustry"
             values={ORGANIZATION_INDUSTRY}
             defaultValue={organization?.industry ?? ""}
-          />
-          <EnumSelect
-            name="isActive"
-            label="Status"
-            labelKey="organizationActive"
-            values={{ true: "true", false: "false" }}
-            defaultValue={organization?.isActive === false ? "false" : "true"}
-            required
           />
           <SetupTextField name="primaryContactName" label="Primary contact" defaultValue={organization?.primaryContactName ?? ""} />
           <SetupTextField name="contactEmail" label="Email" type="email" defaultValue={organization?.contactEmail ?? ""} />
@@ -58,7 +55,7 @@ async function OrganizationForm() {
             Assets are flagged for replacement review when total maintenance cost reaches this percentage of purchase cost.
           </p>
           <SubmitButton idleLabel="Save organization" pendingLabel="Saving..." className="h-10 w-full cursor-pointer md:col-span-2 md:h-9 md:w-auto" />
-        </form>
+        </PendingForm>
       </CardContent>
     </Card>
   );

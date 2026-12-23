@@ -3,6 +3,8 @@ import { RoutePermissionGuard } from "@/components/shared/route-permission-guard
 import { getRequiredSession } from "@/lib/session";
 import { redirect } from "next/navigation";
 import { APP_ROUTES, SHOW_USAGE_MANUAL } from "@/constants";
+import { isOperatorRole, isTenantRole, landingRouteForRole } from "@/lib/roles";
+import { loadOperatorShell } from "@/lib/operator-shell";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   let session;
@@ -11,8 +13,19 @@ export default async function DashboardLayout({ children }: { children: React.Re
   } catch {
     redirect(APP_ROUTES.SIGN_IN);
   }
+
+  if (isTenantRole(session.role) && !session.organizationId) {
+    redirect(APP_ROUTES.SIGN_IN);
+  }
+
+  if (isOperatorRole(session.role) && !session.organizationId) {
+    redirect(landingRouteForRole(session.role));
+  }
+
+  const operator = isOperatorRole(session.role) ? await loadOperatorShell(session) : undefined;
+
   return (
-    <AppShell role={session.role} showUsageManual={SHOW_USAGE_MANUAL}>
+    <AppShell role={session.role} showUsageManual={SHOW_USAGE_MANUAL} operator={operator}>
       <RoutePermissionGuard role={session.role}>{children}</RoutePermissionGuard>
     </AppShell>
   );

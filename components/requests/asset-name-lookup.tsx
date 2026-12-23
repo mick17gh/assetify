@@ -10,6 +10,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { fetchPickerCached } from "@/lib/lookups/picker-cache";
 import { cn } from "@/lib/utils";
+import { RequiredMark } from "@/components/shared/form-legend";
+import { FieldError } from "@/components/shared/field-error";
 
 type SeedAsset = { id: string; name: string; categoryId: string };
 
@@ -90,7 +92,10 @@ export function AssetNameLookup({
 
   return (
     <div className="relative min-w-0 space-y-1">
-      <Label htmlFor="requestedAssetName">Asset name</Label>
+      <Label htmlFor="requestedAssetName">
+        Asset name
+        <RequiredMark />
+      </Label>
       <FormValueInput name="requestedAssetName" value={value} required />
       <Popover
         open={open}
@@ -157,6 +162,7 @@ export function AssetNameLookup({
           </Command>
         </PopoverContent>
       </Popover>
+      <FieldError name="requestedAssetName" />
     </div>
   );
 }

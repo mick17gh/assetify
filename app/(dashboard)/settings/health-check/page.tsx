@@ -6,22 +6,60 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableToolbar } from "@/components/shared/table-toolbar";
+import { TablePagination } from "@/components/shared/table-pagination";
 import { HEALTH_CHECK_AREAS, MATURITY_LEVELS } from "@/constants/health-check";
+import { PAGINATION } from "@/constants";
 import { db } from "@/lib/db";
 import { getRequiredSession } from "@/lib/session";
+import { getOptionalQuery, SearchParams } from "@/lib/filters/query";
+import { resolvePagePaginationFromParams } from "@/lib/pagination/page";
+import { Prisma } from "@/lib/generated/prisma/client";
 import { createHealthAssessmentAction } from "./actions";
 
-export default async function HealthCheckSettingsPage() {
+export default async function HealthCheckSettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}) {
   const session = await getRequiredSession();
-  const assessments = session.organizationId
-    ? await db.healthAssessment.findMany({
-        where: { organizationId: session.organizationId },
-        include: { createdBy: { select: { name: true } }, recommendations: true },
-        orderBy: { createdAt: "desc" },
-        take: 20,
-      })
-    : [];
-  const latest = assessments[0];
+  const params = await searchParams;
+  const q = getOptionalQuery(params, "q");
+  const { page, pageSize, skip, take } = resolvePagePaginationFromParams(params, {
+    defaultPageSize: PAGINATION.SETTINGS_DEFAULT_LIMIT,
+  });
+  const where: Prisma.HealthAssessmentWhereInput | null = session.organizationId
+    ? {
+        organizationId: session.organizationId,
+        ...(q
+          ? {
+              OR: [
+                { createdBy: { name: { contains: q, mode: "insensitive" } } },
+                ...(Number.isInteger(Number(q))
+                  ? [{ maturityLevel: Number(q) }, { version: Number(q) }]
+                  : []),
+              ],
+            }
+          : {}),
+      }
+    : null;
+  const [latest, assessments, totalCount] = where
+    ? await Promise.all([
+        db.healthAssessment.findFirst({
+          where: { organizationId: session.organizationId! },
+          include: { createdBy: { select: { name: true } }, recommendations: true },
+          orderBy: { createdAt: "desc" },
+        }),
+        db.healthAssessment.findMany({
+          where,
+          include: { createdBy: { select: { name: true } }, recommendations: true },
+          orderBy: { createdAt: "desc" },
+          skip,
+          take,
+        }),
+        db.healthAssessment.count({ where }),
+      ])
+    : [null, [], 0];
   const latestScores = (latest?.scores as Record<string, number> | undefined) ?? {};
 
   return (
@@ -34,6 +72,7 @@ export default async function HealthCheckSettingsPage() {
             title="Run maturity assessment"
             triggerLabel="New Assessment"
             action={createHealthAssessmentAction}
+            schemaName="healthAssessment"
           >
             {HEALTH_CHECK_AREAS.map((area) => (
               <SetupTextField
@@ -104,6 +143,7 @@ export default async function HealthCheckSettingsPage() {
           <CardTitle className="text-base text-navy-950">Assessment history</CardTitle>
         </CardHeader>
         <CardContent>
+          <TableToolbar searchPlaceholder="Search assessor, version, or level" />
           <Table>
             <TableHeader>
               <TableRow>
@@ -145,6 +185,12 @@ export default async function HealthCheckSettingsPage() {
               )}
             </TableBody>
           </Table>
+          <TablePagination
+            currentPage={page}
+            totalItems={totalCount}
+            pageSize={pageSize}
+            pageSizeOptions={PAGINATION.SETTINGS_PAGE_SIZE_OPTIONS.map(String)}
+          />
         </CardContent>
       </Card>
     </div>

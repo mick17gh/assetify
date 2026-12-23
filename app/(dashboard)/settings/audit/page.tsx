@@ -15,6 +15,7 @@ import {
   formatAuditEntityType,
 } from "@/lib/audit-labels";
 import { Prisma } from "@/lib/generated/prisma/client";
+import { requireOrganizationId } from "@/lib/scoping";
 
 async function AuditContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const session = await getRequiredSession();
@@ -25,7 +26,7 @@ async function AuditContent({ searchParams }: { searchParams: Promise<SearchPara
   });
 
   const where: Prisma.AuditLogWhereInput = {
-    organizationId: session.organizationId ?? undefined,
+    organizationId: requireOrganizationId(session),
     ...(q
       ? {
           OR: [
@@ -59,7 +60,7 @@ async function AuditContent({ searchParams }: { searchParams: Promise<SearchPara
   ];
   const assets = assetIds.length
     ? await db.asset.findMany({
-        where: { id: { in: assetIds }, organizationId: session.organizationId ?? undefined },
+        where: { id: { in: assetIds }, organizationId: requireOrganizationId(session) },
         select: { id: true, name: true, ain: true },
       })
     : [];

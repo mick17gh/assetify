@@ -20,6 +20,11 @@ function cacheKey(namespace: string, query: string) {
   return `${namespace}::${query.trim().toLowerCase()}`;
 }
 
+export function clearPickerCaches() {
+  caches.clear();
+  inflight.clear();
+}
+
 export function peekPicker(namespace: string, query: string): PickerOption[] | null {
   const hit = bucket(namespace).get(query.trim().toLowerCase());
   if (!hit) return null;

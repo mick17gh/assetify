@@ -1,5 +1,7 @@
 "use server";
 
+import { failValidation, type ActionResult } from "@/lib/action-result";
+
 import { revalidatePath } from "next/cache";
 import { ACKNOWLEDGEMENT_METHOD, ACKNOWLEDGEMENT_STATUS, APP_ROUTES, PERMISSION_KEYS } from "@/constants";
 import { writeAuditLog } from "@/lib/audit";
@@ -7,14 +9,12 @@ import { db } from "@/lib/db";
 import { assertPermission } from "@/lib/permissions";
 import { getRequiredSession } from "@/lib/session";
 import { acceptAcknowledgementSchema } from "@/lib/validation/asset";
-import { formatZodError } from "@/lib/validation/helpers";
-
-export async function acceptAssignmentAcknowledgementAction(formData: FormData) {
+export async function acceptAssignmentAcknowledgementAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_READ);
 
   const parsed = acceptAcknowledgementSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(formatZodError(parsed.error));
+  if (!parsed.success) return failValidation(parsed.error);
 
   const row = await db.assignmentAcknowledgement.findFirst({
     where: {

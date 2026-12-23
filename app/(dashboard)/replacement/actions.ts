@@ -1,5 +1,7 @@
 "use server";
 
+import { failValidation, type ActionResult } from "@/lib/action-result";
+
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { APP_ROUTES, ASSET_STATUS, ERROR_MESSAGES, PERMISSION_KEYS, USER_ROLES } from "@/constants";
@@ -8,19 +10,20 @@ import { getRequiredSession } from "@/lib/session";
 import { writeAuditLog } from "@/lib/audit";
 import { recomputeReplacementForOrg } from "@/lib/replacement-service";
 import { acknowledgeDisposalSchema, recomputeReplacementSchema } from "@/lib/validation/replacement";
-import { formatZodError } from "@/lib/validation/helpers";
+import { requireOrganizationId } from "@/lib/scoping";
+import { isOrgWideRole } from "@/lib/roles";
 
-export async function recomputeReplacementAction(formData: FormData) {
+export async function recomputeReplacementAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_WRITE);
   if (!session.organizationId) throw new Error(ERROR_MESSAGES.FORBIDDEN);
 
   const parsed = recomputeReplacementSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(formatZodError(parsed.error));
+  if (!parsed.success) return failValidation(parsed.error);
 
   const targetBranchId =
     parsed.data.branchId ||
-    (session.role === USER_ROLES.ADMIN ? undefined : session.branchId || undefined);
+    (isOrgWideRole(session.role) ? undefined : session.branchId || undefined);
   await recomputeReplacementForOrg(session.organizationId, targetBranchId);
 
   await writeAuditLog({
@@ -37,15 +40,15 @@ export async function recomputeReplacementAction(formData: FormData) {
   revalidatePath(APP_ROUTES.DASHBOARD);
 }
 
-export async function acknowledgeDisposalAction(formData: FormData) {
+export async function acknowledgeDisposalAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_WRITE);
 
   const parsed = acknowledgeDisposalSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(formatZodError(parsed.error));
+  if (!parsed.success) return failValidation(parsed.error);
 
   const asset = await db.asset.findFirst({
-    where: { id: parsed.data.assetId, organizationId: session.organizationId ?? undefined },
+    where: { id: parsed.data.assetId, organizationId: requireOrganizationId(session) },
     select: { id: true, branchId: true },
   });
   if (!asset) throw new Error("Asset not found.");

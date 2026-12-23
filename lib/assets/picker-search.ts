@@ -44,9 +44,9 @@ export async function searchAssetsForPicker(input: {
   return assets.map(toOption);
 }
 
-export async function getAssetPickerOptionById(id: string): Promise<PickerOption | null> {
-  const asset = await db.asset.findUnique({
-    where: { id },
+export async function getAssetPickerOptionById(id: string, organizationId: string): Promise<PickerOption | null> {
+  const asset = await db.asset.findFirst({
+    where: { id, organizationId },
     select: { id: true, name: true, ain: true },
   });
   return asset ? toOption(asset) : null;

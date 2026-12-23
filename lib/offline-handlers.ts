@@ -5,6 +5,7 @@ import { updateAssetSchema } from "@/lib/validation/asset";
 import { parseOptionalCuid } from "@/lib/validation/helpers";
 import { syncReplacementForAsset } from "@/lib/replacement-service";
 import { syncRemindersForAsset } from "@/lib/reminder-service";
+import { assertCategoryInOrg, assertLocationInOrg, assertUserInOrg, assertVendorInOrg } from "@/lib/scoping";
 
 export type OfflineOperation = {
   type: string;
@@ -37,6 +38,13 @@ export async function replayOfflineOperations(operations: OfflineOperation[], co
             },
           });
           if (!asset) throw new Error("Asset not found");
+          await assertLocationInOrg({
+            organizationId: context.organizationId,
+            branchId: parseOptionalCuid(parsed.data.toBranchId) ?? asset.branchId,
+            roomId: parseOptionalCuid(parsed.data.toRoomId),
+            shelfId: parseOptionalCuid(parsed.data.toShelfId),
+          });
+          await assertUserInOrg(parseOptionalCuid(parsed.data.toCustodianId), context.organizationId);
 
           await db.assetMovement.create({
             data: {
@@ -133,6 +141,17 @@ export async function replayOfflineOperations(operations: OfflineOperation[], co
         case "asset.update": {
           const parsed = updateAssetSchema.safeParse(op.payload);
           if (!parsed.success) throw new Error("Invalid asset profile payload");
+
+          await assertCategoryInOrg(parsed.data.categoryId, context.organizationId);
+          await assertVendorInOrg(parseOptionalCuid(parsed.data.vendorId), context.organizationId);
+          await assertUserInOrg(parseOptionalCuid(parsed.data.custodianId), context.organizationId);
+          await assertLocationInOrg({
+            organizationId: context.organizationId,
+            branchId: parsed.data.branchId,
+            departmentId: parseOptionalCuid(parsed.data.departmentId),
+            roomId: parseOptionalCuid(parsed.data.roomId),
+            shelfId: parseOptionalCuid(parsed.data.shelfId),
+          });
 
           const update = await db.asset.updateMany({
             where: {

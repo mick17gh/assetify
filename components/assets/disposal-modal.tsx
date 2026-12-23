@@ -7,6 +7,7 @@ import { EnumSelect } from "@/components/shared/enum-select";
 import { SetupTextField } from "@/components/settings/setup-create-modal";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { PendingForm } from "@/components/shared/pending-form";
+import { FormLegend } from "@/components/shared/form-legend";
 import {
   Dialog,
   DialogBody,
@@ -58,10 +59,12 @@ export function DisposalModal({
           action={recordAssetDisposalAction}
           onSuccess={() => setOpen(false)}
           successMessage="Asset disposal recorded."
+          schemaName="recordDisposal"
           className="flex min-h-0 flex-1 flex-col"
         >
           <input type="hidden" name="assetId" value={assetId} />
           <DialogBody className="space-y-3 pb-2">
+            <FormLegend />
             <EnumSelect
               name="method"
               label="Disposal method"

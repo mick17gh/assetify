@@ -1,5 +1,8 @@
 "use server";
 
+import { failValidation, type ActionResult } from "@/lib/action-result";
+import { formDataToRecord } from "@/lib/form-data";
+import { assignOfficerSchema, campaignFormSchema, verifyAssetSchema } from "@/lib/validation/campaign";
 import { revalidatePath } from "next/cache";
 import { uploadAssetFileToSpaces } from "@/lib/storage/spaces";
 import { redirect } from "next/navigation";
@@ -24,33 +27,25 @@ function parseDate(value: FormDataEntryValue | null, label: string) {
   return date;
 }
 
-function idList(formData: FormData, name: string) {
-  return formData
-    .getAll(name)
-    .map((value) => String(value))
-    .filter(Boolean);
-}
-
-export async function createCampaignAction(formData: FormData) {
+export async function createCampaignAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_WRITE);
   const organizationId = requireOrganizationId(session);
-  const name = String(formData.get("name") ?? "").trim();
-  if (name.length < 2) throw new Error("Enter a campaign name.");
-  const startDate = parseDate(formData.get("startDate"), "Start date");
-  const endDate = parseDate(formData.get("endDate"), "End date");
-  if (endDate < startDate) throw new Error("The end date must be on or after the start date.");
+  const parsed = campaignFormSchema.safeParse(formDataToRecord(formData));
+  if (!parsed.success) return failValidation(parsed.error);
+  const startDate = parseDate(parsed.data.startDate, "Start date");
+  const endDate = parseDate(parsed.data.endDate, "End date");
 
   const campaign = await db.verificationCampaign.create({
     data: {
       organizationId,
-      name,
-      description: String(formData.get("description") ?? "").trim() || null,
+      name: parsed.data.name,
+      description: parsed.data.description?.trim() || null,
       startDate,
       endDate,
-      branchIds: idList(formData, "branchIds"),
-      departmentIds: idList(formData, "departmentIds"),
-      categoryIds: idList(formData, "categoryIds"),
+      branchIds: parsed.data.branchIds,
+      departmentIds: parsed.data.departmentIds,
+      categoryIds: parsed.data.categoryIds,
       createdById: session.userId,
     },
   });
@@ -67,31 +62,30 @@ export async function createCampaignAction(formData: FormData) {
   redirect(`/campaigns/${campaign.id}`);
 }
 
-export async function updateCampaignAction(formData: FormData) {
+export async function updateCampaignAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_WRITE);
   const organizationId = requireOrganizationId(session);
-  const campaignId = String(formData.get("campaignId") ?? "");
+  const parsed = campaignFormSchema.safeParse(formDataToRecord(formData));
+  if (!parsed.success) return failValidation(parsed.error);
+  const campaignId = parsed.data.campaignId ?? String(formData.get("campaignId") ?? "");
   const campaign = await getCampaignForOrg(campaignId, organizationId);
   if (!campaign) throw new Error("Campaign not found.");
   if (campaign.status !== CAMPAIGN_STATUS.DRAFT) throw new Error("Only a draft campaign can be edited.");
 
-  const name = String(formData.get("name") ?? "").trim();
-  if (name.length < 2) throw new Error("Enter a campaign name.");
-  const startDate = parseDate(formData.get("startDate"), "Start date");
-  const endDate = parseDate(formData.get("endDate"), "End date");
-  if (endDate < startDate) throw new Error("The end date must be on or after the start date.");
+  const startDate = parseDate(parsed.data.startDate, "Start date");
+  const endDate = parseDate(parsed.data.endDate, "End date");
 
   await db.verificationCampaign.update({
     where: { id: campaignId },
     data: {
-      name,
-      description: String(formData.get("description") ?? "").trim() || null,
+      name: parsed.data.name,
+      description: parsed.data.description?.trim() || null,
       startDate,
       endDate,
-      branchIds: idList(formData, "branchIds"),
-      departmentIds: idList(formData, "departmentIds"),
-      categoryIds: idList(formData, "categoryIds"),
+      branchIds: parsed.data.branchIds,
+      departmentIds: parsed.data.departmentIds,
+      categoryIds: parsed.data.categoryIds,
     },
   });
 
@@ -105,13 +99,15 @@ export async function updateCampaignAction(formData: FormData) {
   revalidatePath(`/campaigns/${campaignId}`);
 }
 
-export async function assignOfficerAction(formData: FormData) {
+export async function assignOfficerAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_WRITE);
   const organizationId = requireOrganizationId(session);
-  const campaignId = String(formData.get("campaignId") ?? "");
-  const userId = String(formData.get("userId") ?? "");
-  const branchId = String(formData.get("branchId") ?? "") || null;
+  const parsed = assignOfficerSchema.safeParse(formDataToRecord(formData));
+  if (!parsed.success) return failValidation(parsed.error);
+  const campaignId = parsed.data.campaignId;
+  const userId = parsed.data.userId;
+  const branchId = parsed.data.branchId?.trim() ? parsed.data.branchId : null;
   const campaign = await getCampaignForOrg(campaignId, organizationId);
   if (!campaign) throw new Error("Campaign not found.");
   if (campaign.status !== CAMPAIGN_STATUS.DRAFT) throw new Error("Officers can only be assigned while the campaign is a draft.");
@@ -180,15 +176,14 @@ export async function changeCampaignStatusAction(formData: FormData) {
   revalidatePath(`/campaigns/${campaignId}`);
 }
 
-export async function verifyAssetAction(formData: FormData) {
+export async function verifyAssetAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_WRITE);
-  const campaignId = String(formData.get("campaignId") ?? "");
-  const outcome = String(formData.get("outcome") ?? "") as VerificationOutcome;
-  const allowed = new Set<string>(Object.values(VERIFICATION_OUTCOME));
-  if (!allowed.has(outcome)) throw new Error("Choose a verification outcome.");
-
-  const assetId = String(formData.get("assetId") ?? "") || null;
+  const parsed = verifyAssetSchema.safeParse(formDataToRecord(formData));
+  if (!parsed.success) return failValidation(parsed.error);
+  const campaignId = parsed.data.campaignId;
+  const outcome = parsed.data.outcome as VerificationOutcome;
+  const assetId = parsed.data.assetId?.trim() ? parsed.data.assetId : null;
   let photoUrl: string | null = null;
   const photo = formData.get("photo");
   if (photo instanceof File && photo.size > 0 && assetId) {
@@ -201,24 +196,24 @@ export async function verifyAssetAction(formData: FormData) {
     session,
     outcome,
     assetId,
-    exceptionType: String(formData.get("exceptionType") ?? "") || null,
-    locationNote: String(formData.get("locationNote") ?? ""),
-    notes: String(formData.get("notes") ?? ""),
-    unregisteredLabel: String(formData.get("unregisteredLabel") ?? ""),
-    notFoundReason: String(formData.get("notFoundReason") ?? "") || null,
-    lastKnownLocation: String(formData.get("lastKnownLocation") ?? ""),
+    exceptionType: parsed.data.exceptionType || null,
+    locationNote: parsed.data.locationNote ?? "",
+    notes: parsed.data.notes ?? "",
+    unregisteredLabel: parsed.data.unregisteredLabel ?? "",
+    notFoundReason: parsed.data.notFoundReason || null,
+    lastKnownLocation: parsed.data.lastKnownLocation ?? "",
     photoUrl,
     unregisteredAsset:
       outcome === VERIFICATION_OUTCOME.UNREGISTERED
         ? {
-            ain: String(formData.get("ain") ?? "").trim().toUpperCase(),
-            serialNumber: String(formData.get("serialNumber") ?? "").trim(),
-            name: String(formData.get("name") ?? "").trim(),
-            branchId: String(formData.get("branchId") ?? ""),
-            categoryId: String(formData.get("categoryId") ?? ""),
-            manufacturer: String(formData.get("manufacturer") ?? ""),
-            modelName: String(formData.get("modelName") ?? ""),
-            existingAssetNumber: String(formData.get("existingAssetNumber") ?? ""),
+            ain: (parsed.data.ain ?? "").trim().toUpperCase(),
+            serialNumber: (parsed.data.serialNumber ?? "").trim(),
+            name: (parsed.data.name ?? "").trim(),
+            branchId: parsed.data.branchId ?? "",
+            categoryId: parsed.data.categoryId ?? "",
+            manufacturer: parsed.data.manufacturer ?? "",
+            modelName: parsed.data.modelName ?? "",
+            existingAssetNumber: parsed.data.existingAssetNumber ?? "",
           }
         : null,
   });

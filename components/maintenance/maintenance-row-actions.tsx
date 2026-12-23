@@ -151,6 +151,7 @@ export function MaintenanceRowActions({
           </DialogHeader>
           <PendingForm
             action={updateMaintenanceAction}
+            schemaName="updateMaintenance"
             onSuccess={() => setEditOpen(false)}
             successMessage="Maintenance record updated."
             className="flex min-h-0 min-w-0 flex-1 flex-col"

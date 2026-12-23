@@ -23,7 +23,7 @@ export function DocumentRepository({
     <SetupCreateModal
       title="Upload asset document"
       triggerLabel="Upload Document"
-      action={uploadDocumentFromRepositoryAction}
+      action={uploadDocumentFromRepositoryAction} schemaName="createDocument"
     >
       <AssetLookupSelect name="assetId" seed={assetSeed} required />
       <SetupTextField name="displayName" label="Document name" required placeholder="e.g. Warranty card 2026" minLength={1} maxLength={200} />
@@ -67,6 +67,7 @@ export function DocumentRowActions({
       recordId={documentId}
       editTitle="Update document"
       updateAction={updateDocumentTypeAction}
+                    schemaName="updateDocument"
       deleteAction={deleteDocumentFromRepositoryAction}
       editFields={
         <>

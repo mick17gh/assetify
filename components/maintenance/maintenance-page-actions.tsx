@@ -22,7 +22,7 @@ const CONDITION_SEVERITY = {
 export function MaintenancePageActions({ assetSeed }: { assetSeed: PickerOption[] }) {
   return (
     <>
-      <SetupCreateModal title="Log maintenance service" triggerLabel="Log Service" action={createMaintenanceAction}>
+      <SetupCreateModal title="Log maintenance service" triggerLabel="Log Service" action={createMaintenanceAction} schemaName="createMaintenance">
         <AssetLookupSelect name="assetId" seed={assetSeed} required />
         <SetupTextField name="description" label="Description" required minLength={3} maxLength={2000} />
         <div className="min-w-0 space-y-1">
@@ -50,7 +50,7 @@ export function MaintenancePageActions({ assetSeed }: { assetSeed: PickerOption[
           required
         />
       </SetupCreateModal>
-      <SetupCreateModal title="Create condition flag" triggerLabel="Flag Condition" action={createConditionFlagAction}>
+      <SetupCreateModal title="Create condition flag" triggerLabel="Flag Condition" action={createConditionFlagAction} schemaName="createConditionFlag">
         <AssetLookupSelect name="assetId" seed={assetSeed} required />
         <SetupTextField name="title" label="Issue title" required minLength={2} maxLength={120} />
         <div className="min-w-0 space-y-1">

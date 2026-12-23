@@ -62,7 +62,10 @@ export async function POST(request: Request) {
   const categoryIds = Array.from(new Set(rows.map((r) => r.categoryId)));
   const branchIds = Array.from(new Set(rows.map((r) => r.branchId)));
   const [categories, branches] = await Promise.all([
-    db.category.findMany({ where: { id: { in: categoryIds } }, select: { id: true } }),
+    db.category.findMany({
+      where: { id: { in: categoryIds }, organizationId: session.organizationId },
+      select: { id: true },
+    }),
     db.branch.findMany({
       where: { id: { in: branchIds }, organizationId: session.organizationId },
       select: { id: true },
@@ -88,6 +91,41 @@ export async function POST(request: Request) {
     }
 
     try {
+      const departmentId = emptyToUndefined(row.departmentId);
+      const roomId = emptyToUndefined(row.roomId);
+      const shelfId = emptyToUndefined(row.shelfId);
+      const vendorId = emptyToUndefined(row.vendorId);
+      const custodianId = emptyToUndefined(row.custodianId);
+      if (departmentId) {
+        const department = await db.department.findFirst({
+          where: { id: departmentId, branch: { organizationId: session.organizationId } },
+        });
+        if (!department) throw new Error("Department not found");
+      }
+      if (roomId) {
+        const room = await db.room.findFirst({
+          where: { id: roomId, branch: { organizationId: session.organizationId } },
+        });
+        if (!room) throw new Error("Room not found");
+      }
+      if (shelfId) {
+        const shelf = await db.shelf.findFirst({
+          where: { id: shelfId, room: { branch: { organizationId: session.organizationId } } },
+        });
+        if (!shelf) throw new Error("Shelf not found");
+      }
+      if (vendorId) {
+        const vendor = await db.vendor.findFirst({
+          where: { id: vendorId, organizationId: session.organizationId },
+        });
+        if (!vendor) throw new Error("Vendor not found");
+      }
+      if (custodianId) {
+        const custodian = await db.user.findFirst({
+          where: { id: custodianId, organizationId: session.organizationId },
+        });
+        if (!custodian) throw new Error("Custodian not found");
+      }
       const asset = await db.asset.create({
         data: {
           ain: row.ain,
@@ -98,11 +136,11 @@ export async function POST(request: Request) {
           warrantyExpiryDate: row.warrantyExpiryDate ? new Date(row.warrantyExpiryDate) : null,
           categoryId: row.categoryId,
           branchId: row.branchId,
-          departmentId: emptyToUndefined(row.departmentId),
-          roomId: emptyToUndefined(row.roomId),
-          shelfId: emptyToUndefined(row.shelfId),
-          vendorId: emptyToUndefined(row.vendorId),
-          custodianId: emptyToUndefined(row.custodianId),
+          departmentId,
+          roomId,
+          shelfId,
+          vendorId,
+          custodianId,
           status: row.status ?? ASSET_STATUS.ACTIVE,
           condition: row.condition ?? ASSET_CONDITION.GOOD,
           organizationId: session.organizationId,

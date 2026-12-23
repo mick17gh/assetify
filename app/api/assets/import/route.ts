@@ -64,6 +64,7 @@ export async function POST(request: Request) {
     categoryNames.length
       ? db.category.findMany({
           where: {
+            organizationId: session.organizationId,
             OR: categoryNames.map((name) => ({
               name: { equals: name, mode: "insensitive" },
             })),

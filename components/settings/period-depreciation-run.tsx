@@ -3,6 +3,7 @@
 import { runPeriodDepreciationAction } from "@/app/(dashboard)/settings/actions";
 import { SetupTextField } from "@/components/settings/setup-create-modal";
 import { PendingForm } from "@/components/shared/pending-form";
+import { FormLegend } from "@/components/shared/form-legend";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -23,7 +24,8 @@ export function PeriodDepreciationRunCard({
         <CardTitle className="text-base text-navy-950">Period depreciation close</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-        <PendingForm action={runPeriodDepreciationAction} successMessage="Depreciation run posted." className="space-y-3">
+        <PendingForm action={runPeriodDepreciationAction} schemaName="periodDepreciation" successMessage="Depreciation run posted." className="space-y-3">
+          <FormLegend />
           <div className="grid gap-3 sm:grid-cols-2">
             <SetupTextField name="periodStart" label="Period start" type="date" required />
             <SetupTextField name="periodEnd" label="Period end" type="date" required />

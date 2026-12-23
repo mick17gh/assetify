@@ -14,11 +14,60 @@ import {
 
 const db = new PrismaClient();
 
+async function upsertSeedOrganization(params: {
+  name: string;
+  serviceProviderId: string;
+  maintenanceCostThresholdPercent?: number;
+}) {
+  const existing = await db.organization.findFirst({
+    where: { name: params.name },
+  });
+  if (existing) {
+    return db.organization.update({
+      where: { id: existing.id },
+      data: {
+        serviceProviderId: params.serviceProviderId,
+        ...(params.maintenanceCostThresholdPercent != null
+          ? { maintenanceCostThresholdPercent: params.maintenanceCostThresholdPercent }
+          : {}),
+      },
+    });
+  }
+  return db.organization.create({
+    data: {
+      name: params.name,
+      serviceProviderId: params.serviceProviderId,
+      maintenanceCostThresholdPercent: params.maintenanceCostThresholdPercent ?? 50,
+    },
+  });
+}
+
 async function main() {
-  const organization = await db.organization.upsert({
-    where: { name: "NY VortAsset Demo Org" },
-    update: { maintenanceCostThresholdPercent: 50 },
-    create: { name: "NY VortAsset Demo Org", maintenanceCostThresholdPercent: 50 },
+  const providerA = await db.serviceProvider.upsert({
+    where: { name: "Asset Management Demo" },
+    update: { isActive: true, contactEmail: "platform@assetmgmt.example" },
+    create: {
+      name: "Asset Management Demo",
+      primaryContactName: "Asset Management Platform Admin",
+      contactEmail: "platform@assetmgmt.example",
+      isActive: true,
+    },
+  });
+  const providerB = await db.serviceProvider.upsert({
+    where: { name: "West Africa Asset Services" },
+    update: { isActive: true, contactEmail: "platform-b@assetmgmt.example" },
+    create: {
+      name: "West Africa Asset Services",
+      primaryContactName: "West Africa Platform Admin",
+      contactEmail: "platform-b@assetmgmt.example",
+      isActive: true,
+    },
+  });
+
+  const organization = await upsertSeedOrganization({
+    name: "NY VortAsset Demo Org",
+    serviceProviderId: providerA.id,
+    maintenanceCostThresholdPercent: 50,
   });
 
   const region = await db.region.upsert({
@@ -40,9 +89,9 @@ async function main() {
   });
 
   const category = await db.category.upsert({
-    where: { name: "Laptop" },
+    where: { organizationId_name: { organizationId: organization.id, name: "Laptop" } },
     update: {},
-    create: { name: "Laptop", replacementYears: 3, disposalGraceMonths: 6 },
+    create: { organizationId: organization.id, name: "Laptop", replacementYears: 3, disposalGraceMonths: 6 },
   });
   const [itDepartment, financeDepartment] = await Promise.all([
     db.department.upsert({
@@ -58,18 +107,20 @@ async function main() {
   ]);
   const [vendorA, vendorB] = await Promise.all([
     db.vendor.upsert({
-      where: { name: "Accra Tech Supplies" },
+      where: { organizationId_name: { organizationId: organization.id, name: "Accra Tech Supplies" } },
       update: {},
       create: {
+        organizationId: organization.id,
         name: "Accra Tech Supplies",
         email: "sales@accratechsupplies.com",
         phone: "+233201234567",
       },
     }),
     db.vendor.upsert({
-      where: { name: "West Africa Devices Ltd" },
+      where: { organizationId_name: { organizationId: organization.id, name: "West Africa Devices Ltd" } },
       update: {},
       create: {
+        organizationId: organization.id,
         name: "West Africa Devices Ltd",
         email: "contact@wadevices.com",
         phone: "+233240112233",
@@ -135,6 +186,7 @@ async function main() {
       isActive: true,
       branchId: branch.id,
       organizationId: organization.id,
+      serviceProviderId: null,
       emailVerified: true,
     },
     create: {
@@ -145,6 +197,7 @@ async function main() {
       isActive: true,
       branchId: branch.id,
       organizationId: organization.id,
+      serviceProviderId: null,
     },
   });
 
@@ -156,6 +209,7 @@ async function main() {
       isActive: true,
       branchId: branch.id,
       organizationId: organization.id,
+      serviceProviderId: null,
       emailVerified: true,
     },
     create: {
@@ -166,6 +220,7 @@ async function main() {
       isActive: true,
       branchId: branch.id,
       organizationId: organization.id,
+      serviceProviderId: null,
     },
   });
 
@@ -177,6 +232,7 @@ async function main() {
       isActive: true,
       branchId: branch.id,
       organizationId: organization.id,
+      serviceProviderId: null,
       emailVerified: true,
     },
     create: {
@@ -187,6 +243,7 @@ async function main() {
       isActive: true,
       branchId: branch.id,
       organizationId: organization.id,
+      serviceProviderId: null,
     },
   });
 
@@ -198,6 +255,7 @@ async function main() {
       isActive: true,
       branchId: branch.id,
       organizationId: organization.id,
+      serviceProviderId: null,
       emailVerified: true,
     },
     create: {
@@ -208,6 +266,7 @@ async function main() {
       isActive: true,
       branchId: branch.id,
       organizationId: organization.id,
+      serviceProviderId: null,
     },
   });
 
@@ -236,10 +295,222 @@ async function main() {
   console.log(`[Seed] Manager: ${managerEmail}`);
   console.log(`[Seed] Staff: ${staffEmail}`);
 
+  const superAdminEmail = "vortextmgh@gmail.com";
+  const platformAdminEmail = "platform@assetmgmt.example";
+  const platformAdminBEmail = "platform-b@assetmgmt.example";
+  for (const operator of [
+    { email: superAdminEmail, name: "Vortex Super Admin", role: USER_ROLES.SUPER_ADMIN, serviceProviderId: null },
+    {
+      email: platformAdminEmail,
+      name: "Asset Management Platform Admin",
+      role: USER_ROLES.PLATFORM_ADMIN,
+      serviceProviderId: providerA.id,
+    },
+    {
+      email: platformAdminBEmail,
+      name: "West Africa Platform Admin",
+      role: USER_ROLES.PLATFORM_ADMIN,
+      serviceProviderId: providerB.id,
+    },
+  ]) {
+    const user = await db.user.upsert({
+      where: { email: operator.email },
+      update: {
+        name: operator.name,
+        role: operator.role,
+        isActive: true,
+        organizationId: null,
+        serviceProviderId: operator.serviceProviderId,
+        branchId: null,
+        emailVerified: true,
+      },
+      create: {
+        name: operator.name,
+        email: operator.email,
+        emailVerified: true,
+        role: operator.role,
+        isActive: true,
+        organizationId: null,
+        serviceProviderId: operator.serviceProviderId,
+      },
+    });
+    await db.account.upsert({
+      where: { id: `seed-account-${user.id}` },
+      update: { password: passwordHash, userId: user.id, accountId: user.id, providerId: "credential" },
+      create: {
+        id: `seed-account-${user.id}`,
+        accountId: user.id,
+        providerId: "credential",
+        userId: user.id,
+        password: passwordHash,
+      },
+    });
+  }
+  await db.user.deleteMany({ where: { email: "superadmin@vortex.dev" } });
+  console.log(`[Seed] Super Admin: ${superAdminEmail}`);
+  console.log(`[Seed] Platform Admin A: ${platformAdminEmail}`);
+  console.log(`[Seed] Platform Admin B: ${platformAdminBEmail}`);
+
+  const orgA2 = await upsertSeedOrganization({
+    name: "Accra Support Org",
+    serviceProviderId: providerA.id,
+    maintenanceCostThresholdPercent: 50,
+  });
+  const regionA2 = await db.region.upsert({
+    where: { organizationId_name: { organizationId: orgA2.id, name: "Default" } },
+    update: {},
+    create: { organizationId: orgA2.id, name: "Default" },
+  });
+  const branchA2 = await db.branch.upsert({
+    where: { organizationId_code: { organizationId: orgA2.id, code: "HQ-SUPPORT" } },
+    update: { regionId: regionA2.id },
+    create: {
+      organizationId: orgA2.id,
+      regionId: regionA2.id,
+      name: "Support HQ",
+      code: "HQ-SUPPORT",
+    },
+  });
+  const categoryA2 = await db.category.upsert({
+    where: { organizationId_name: { organizationId: orgA2.id, name: "Laptop" } },
+    update: {},
+    create: { organizationId: orgA2.id, name: "Laptop", replacementYears: 3, disposalGraceMonths: 6 },
+  });
+  await db.asset.upsert({
+    where: { organizationId_ain: { organizationId: orgA2.id, ain: "AIN-SUPPORT-001" } },
+    update: {},
+    create: {
+      ain: "AIN-SUPPORT-001",
+      serialNumber: "SN-SUPPORT-1",
+      name: "Support Org Laptop",
+      status: ASSET_STATUS.ACTIVE,
+      condition: ASSET_CONDITION.GOOD,
+      purchaseDate: new Date(),
+      purchaseCost: 4200,
+      branchId: branchA2.id,
+      categoryId: categoryA2.id,
+      organizationId: orgA2.id,
+    },
+  });
+
+  const staffEmailA = "staff-a@assetmgmt.example";
+  const platformStaff = await db.user.upsert({
+    where: { email: staffEmailA },
+    update: {
+      name: "Asset Management Platform Staff",
+      role: USER_ROLES.PLATFORM_STAFF,
+      isActive: true,
+      organizationId: null,
+      serviceProviderId: providerA.id,
+      branchId: null,
+      emailVerified: true,
+    },
+    create: {
+      name: "Asset Management Platform Staff",
+      email: staffEmailA,
+      emailVerified: true,
+      role: USER_ROLES.PLATFORM_STAFF,
+      isActive: true,
+      organizationId: null,
+      serviceProviderId: providerA.id,
+    },
+  });
+  await db.account.upsert({
+    where: { id: `seed-account-${platformStaff.id}` },
+    update: { password: passwordHash, userId: platformStaff.id, accountId: platformStaff.id, providerId: "credential" },
+    create: {
+      id: `seed-account-${platformStaff.id}`,
+      accountId: platformStaff.id,
+      providerId: "credential",
+      userId: platformStaff.id,
+      password: passwordHash,
+    },
+  });
+  await db.serviceProviderOrgAssignment.deleteMany({ where: { userId: platformStaff.id } });
+  await db.serviceProviderOrgAssignment.create({
+    data: { userId: platformStaff.id, organizationId: organization.id },
+  });
+  console.log(`[Seed] Platform Staff A: ${staffEmailA} (assigned to NY VortAsset Demo Org only)`);
+
+  const orgB = await upsertSeedOrganization({
+    name: "Second Demo Org",
+    serviceProviderId: providerB.id,
+    maintenanceCostThresholdPercent: 50,
+  });
+  const regionB = await db.region.upsert({
+    where: { organizationId_name: { organizationId: orgB.id, name: "Default" } },
+    update: {},
+    create: { organizationId: orgB.id, name: "Default" },
+  });
+  const branchB = await db.branch.upsert({
+    where: { organizationId_code: { organizationId: orgB.id, code: "HQ-KUMASI" } },
+    update: { regionId: regionB.id },
+    create: {
+      organizationId: orgB.id,
+      regionId: regionB.id,
+      name: "Kumasi HQ",
+      code: "HQ-KUMASI",
+    },
+  });
+  const categoryB = await db.category.upsert({
+    where: { organizationId_name: { organizationId: orgB.id, name: "Laptop" } },
+    update: {},
+    create: { organizationId: orgB.id, name: "Laptop", replacementYears: 3, disposalGraceMonths: 6 },
+  });
+  const orgBAdmin = await db.user.upsert({
+    where: { email: "admin-b@assetify.com" },
+    update: {
+      role: USER_ROLES.ADMIN,
+      organizationId: orgB.id,
+      branchId: branchB.id,
+      serviceProviderId: null,
+      isActive: true,
+      emailVerified: true,
+    },
+    create: {
+      name: "Second Org Admin",
+      email: "admin-b@assetify.com",
+      emailVerified: true,
+      role: USER_ROLES.ADMIN,
+      organizationId: orgB.id,
+      branchId: branchB.id,
+      serviceProviderId: null,
+      isActive: true,
+    },
+  });
+  await db.account.upsert({
+    where: { id: `seed-account-${orgBAdmin.id}` },
+    update: { password: passwordHash },
+    create: {
+      id: `seed-account-${orgBAdmin.id}`,
+      accountId: orgBAdmin.id,
+      providerId: "credential",
+      userId: orgBAdmin.id,
+      password: passwordHash,
+    },
+  });
+  await db.asset.upsert({
+    where: { organizationId_ain: { organizationId: orgB.id, ain: "AIN-NY-DEMO-001" } },
+    update: {},
+    create: {
+      ain: "AIN-NY-DEMO-001",
+      serialNumber: "SN-DEMO-B-1",
+      name: "Second Org Laptop",
+      status: ASSET_STATUS.ACTIVE,
+      condition: ASSET_CONDITION.GOOD,
+      purchaseDate: new Date(),
+      purchaseCost: 5000,
+      branchId: branchB.id,
+      categoryId: categoryB.id,
+      organizationId: orgB.id,
+    },
+  });
+  console.log("[Seed] Second org admin: admin-b@assetify.com");
+
   const assets = await Promise.all(
     Array.from({ length: 5 }).map((_, index) =>
       db.asset.upsert({
-        where: { ain: `AIN-NY-DEMO-00${index + 1}` },
+        where: { organizationId_ain: { organizationId: organization.id, ain: `AIN-NY-DEMO-00${index + 1}` } },
         update: {},
         create: {
           ain: `AIN-NY-DEMO-00${index + 1}`,

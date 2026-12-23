@@ -67,7 +67,7 @@ export function LocationsSetupTabs({
 
       <TabsContent value="departments">
         <div className={`${pageActionGroupClass} mb-4 sm:ml-auto`}>
-          <SetupCreateModal title="Create department" triggerLabel="Add Department" action={createDepartmentAction}>
+          <SetupCreateModal title="Create department" triggerLabel="Add Department" action={createDepartmentAction} schemaName="createDepartment">
             <ReferenceSelect name="branchId" label="Branch" options={branches} required />
             <SetupTextField name="name" label="Name" required />
           </SetupCreateModal>
@@ -91,6 +91,7 @@ export function LocationsSetupTabs({
                       recordId={row.id}
                       editTitle="Edit department"
                       updateAction={updateDepartmentAction}
+                    schemaName="updateDepartment"
                       deleteAction={deleteDepartmentAction}
                       editFields={
                         <>
@@ -109,7 +110,7 @@ export function LocationsSetupTabs({
 
       <TabsContent value="rooms">
         <div className={`${pageActionGroupClass} mb-4 sm:ml-auto`}>
-          <SetupCreateModal title="Create room" triggerLabel="Add Room" action={createRoomAction}>
+          <SetupCreateModal title="Create room" triggerLabel="Add Room" action={createRoomAction} schemaName="createRoom">
             <ReferenceSelect name="branchId" label="Branch" options={branches} required />
             <SetupTextField name="name" label="Name" required />
           </SetupCreateModal>
@@ -134,6 +135,7 @@ export function LocationsSetupTabs({
                       recordId={row.id}
                       editTitle="Edit room"
                       updateAction={updateRoomAction}
+                    schemaName="updateRoom"
                       deleteAction={deleteRoomAction}
                       editFields={
                         <>
@@ -152,7 +154,7 @@ export function LocationsSetupTabs({
 
       <TabsContent value="shelves">
         <div className={`${pageActionGroupClass} mb-4 sm:ml-auto`}>
-          <SetupCreateModal title="Create shelf" triggerLabel="Add Shelf" action={createShelfAction}>
+          <SetupCreateModal title="Create shelf" triggerLabel="Add Shelf" action={createShelfAction} schemaName="createShelf">
             <ReferenceSelect name="roomId" label="Room" options={roomsForSelect} required />
             <SetupTextField name="name" label="Name" required />
           </SetupCreateModal>
@@ -177,6 +179,7 @@ export function LocationsSetupTabs({
                       recordId={row.id}
                       editTitle="Edit shelf"
                       updateAction={updateShelfAction}
+                    schemaName="updateShelf"
                       deleteAction={deleteShelfAction}
                       editFields={
                         <>

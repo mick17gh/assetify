@@ -14,6 +14,7 @@ import {
 } from "@/constants";
 import { getRequiredSession } from "@/lib/session";
 import { getAssetScopeWhere } from "@/lib/scoping";
+import { isOrgWideRole } from "@/lib/roles";
 import { snapshotCurrentQuarter } from "@/lib/budget-service";
 import { countOpenExceptions } from "@/lib/exception-service";
 import { attentionCounts } from "@/lib/attention";
@@ -84,7 +85,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       db.asset.groupBy({ by: ["status"], where: portfolioWhere, _count: { _all: true } }),
       db.asset.groupBy({ by: ["branchId"], where: portfolioWhere, _count: { _all: true } }),
       session.organizationId
-        ? snapshotCurrentQuarter(session.organizationId, session.role === USER_ROLES.ADMIN ? null : session.branchId)
+        ? snapshotCurrentQuarter(session.organizationId, isOrgWideRole(session.role) ? null : session.branchId)
         : Promise.resolve(null),
       session.organizationId ? countOpenExceptions(session.organizationId) : Promise.resolve(0),
       session.organizationId

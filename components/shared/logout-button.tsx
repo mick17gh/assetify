@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Loader2, LogOut } from "lucide-react";
 import { APP_ROUTES } from "@/constants";
 import { authClient } from "@/lib/auth-client";
+import { clearActiveOrgOnLogoutAction } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useSidebar } from "@/components/ui/sidebar";
@@ -24,6 +25,7 @@ export function LogoutButton() {
       aria-label={label}
       onClick={async () => {
         setPending(true);
+        await clearActiveOrgOnLogoutAction();
         await authClient.signOut();
         router.push(APP_ROUTES.SIGN_IN);
         router.refresh();

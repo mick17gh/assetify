@@ -6,6 +6,7 @@ import { assignOfficerAction } from "@/app/(dashboard)/campaigns/actions";
 import { UserLookupSelect } from "@/components/shared/entity-lookups";
 import { OptionalReferenceSelect, type ReferenceOption } from "@/components/shared/reference-selects";
 import { PendingForm } from "@/components/shared/pending-form";
+import { FormLegend } from "@/components/shared/form-legend";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { Button } from "@/components/ui/button";
 import {
@@ -47,10 +48,12 @@ export function AssignOfficerDialog({
         <PendingForm
           action={assignOfficerAction}
           successMessage="Officer assigned."
+          schemaName="assignOfficer"
           onSuccess={() => setOpen(false)}
           className="flex min-h-0 flex-1 flex-col"
         >
           <DialogBody className="space-y-3 pb-2">
+            <FormLegend />
             <input type="hidden" name="campaignId" value={campaignId} />
             <UserLookupSelect name="userId" label="Officer" seed={officerSeed} required />
             <OptionalReferenceSelect name="branchId" label="Branch" options={branches} />

@@ -6,6 +6,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ENUM_LABELS } from "@/constants";
 import { cn } from "@/lib/utils";
+import { FieldError } from "@/components/shared/field-error";
+import { RequiredMark } from "@/components/shared/form-legend";
 
 type EnumSelectProps = {
   name: string;
@@ -38,7 +40,10 @@ export function EnumSelect({
 
   return (
     <div className="relative min-w-0 w-full space-y-1">
-      <Label htmlFor={name}>{label}</Label>
+      <Label htmlFor={name}>
+        {label}
+        {required ? <RequiredMark /> : null}
+      </Label>
       <FormValueInput name={name} value={selected} required={required} />
       <Select
         value={selected}
@@ -58,6 +63,7 @@ export function EnumSelect({
           ))}
         </SelectContent>
       </Select>
+      <FieldError name={name} />
     </div>
   );
 }

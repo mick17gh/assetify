@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { AssetMovementForm } from "@/components/scan/asset-movement-form";
 import { CampaignVerifyPanel } from "@/components/campaigns/campaign-verify-panel";
 import { AssetScanHistories } from "@/components/scan/asset-scan-histories";
@@ -13,6 +13,7 @@ import { listScanPrompts } from "@/lib/campaign-service";
 import { loadAssetScanPageData } from "@/lib/qr/asset-scan-profile";
 import { parseQrScanValue, type QrLocationType } from "@/lib/qr/payload";
 import { getOptionalSession } from "@/lib/session";
+import { isOperatorRole, landingRouteForRole } from "@/lib/roles";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -42,21 +43,26 @@ export default async function ScanPage({ searchParams }: { searchParams: SearchP
     }
   }
 
+  const redirectTo = `${APP_ROUTES.SCAN}?asset=${encodeURIComponent(parsedAsset.assetId)}`;
   const session = await getOptionalSession();
-  const canRecordMovement = session ? hasPermission(session.role, PERMISSION_KEYS.LOCATION_UPDATE) : false;
+  if (!session) {
+    redirect(`${APP_ROUTES.SIGN_IN}?redirectTo=${encodeURIComponent(redirectTo)}`);
+  }
+  if (!session.organizationId) {
+    redirect(isOperatorRole(session.role) ? landingRouteForRole(session.role) : APP_ROUTES.SIGN_IN);
+  }
+
+  const canRecordMovement = hasPermission(session.role, PERMISSION_KEYS.LOCATION_UPDATE);
 
   const data = await loadAssetScanPageData(parsedAsset.assetId, session, {
     includeMovementForm: canRecordMovement,
   });
   if (!data) notFound();
 
-  const prompts =
-    session && hasPermission(session.role, PERMISSION_KEYS.ASSET_WRITE)
-      ? await listScanPrompts(session, data.profile.id)
-      : [];
+  const prompts = hasPermission(session.role, PERMISSION_KEYS.ASSET_WRITE)
+    ? await listScanPrompts(session, data.profile.id)
+    : [];
 
-  const redirectTo = `${APP_ROUTES.SCAN}?asset=${encodeURIComponent(parsedAsset.assetId)}`;
-  const signInHref = `${APP_ROUTES.SIGN_IN}?redirectTo=${encodeURIComponent(redirectTo)}`;
   const showMovementForm = canRecordMovement && data.movementFormOptions;
 
   return (
@@ -64,11 +70,6 @@ export default async function ScanPage({ searchParams }: { searchParams: SearchP
       <div className="mx-auto max-w-3xl space-y-6">
         <div className="flex flex-col items-center gap-4">
           <BrandWordmark />
-          {!session ? (
-            <Link href={signInHref} className="text-sm text-navy-700 underline underline-offset-2 hover:text-navy-900">
-              Sign in to record a movement
-            </Link>
-          ) : null}
         </div>
 
         <div className="space-y-5">
@@ -94,7 +95,7 @@ export default async function ScanPage({ searchParams }: { searchParams: SearchP
 
           {showMovementForm && data.movementFormOptions ? (
             <>
-              {session && hasPermission(session.role, PERMISSION_KEYS.ASSET_READ) ? (
+              {hasPermission(session.role, PERMISSION_KEYS.ASSET_READ) ? (
                 <div className={pageActionGroupClass}>
                   <Button variant="outline" asChild className="cursor-pointer border-navy-200">
                     <Link href={`${APP_ROUTES.ASSETS}/${data.profile.id}`}>View full asset details</Link>
@@ -115,18 +116,9 @@ export default async function ScanPage({ searchParams }: { searchParams: SearchP
           ) : (
             <>
               <AssetScanHistories movements={data.movements} statusHistory={data.statusHistory} />
-              {!session ? (
-                <div className="rounded-lg border border-navy-200 bg-white p-4 text-center text-sm text-navy-900/80">
-                  <p className="mb-3">Sign in with a staff account to record location movements for this asset.</p>
-                  <Button asChild className="cursor-pointer bg-navy-900 hover:bg-navy-950">
-                    <Link href={signInHref}>Sign in</Link>
-                  </Button>
-                </div>
-              ) : (
-                <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                  Your account does not have permission to record movements. Contact an administrator if you need access.
-                </p>
-              )}
+              <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                Your account does not have permission to record movements. Contact an administrator if you need access.
+              </p>
             </>
           )}
         </div>

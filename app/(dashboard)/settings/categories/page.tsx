@@ -10,15 +10,22 @@ import { PAGINATION } from "@/constants";
 import { getOptionalQuery, SearchParams } from "@/lib/filters/query";
 import { resolvePagePaginationFromParams } from "@/lib/pagination/page";
 import { createCategoryAction, deleteCategoryAction, updateCategoryAction } from "../actions";
+import { getRequiredSession } from "@/lib/session";
+import { requireOrganizationId } from "@/lib/scoping";
 
 async function CategoriesContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const session = await getRequiredSession();
+  const organizationId = requireOrganizationId(session);
   const params = await searchParams;
   const q = getOptionalQuery(params, "q");
   const { page, pageSize, skip, take } = resolvePagePaginationFromParams(params, {
     defaultPageSize: PAGINATION.SETTINGS_DEFAULT_LIMIT,
   });
 
-  const where = q ? { name: { contains: q, mode: "insensitive" as const } } : {};
+  const where = {
+    organizationId,
+    ...(q ? { name: { contains: q, mode: "insensitive" as const } } : {}),
+  };
   const [rows, totalCount] = await Promise.all([
     db.category.findMany({
       where,
@@ -56,6 +63,7 @@ async function CategoriesContent({ searchParams }: { searchParams: Promise<Searc
                   recordId={row.id}
                   editTitle="Edit category"
                   updateAction={updateCategoryAction}
+                    schemaName="updateCategory"
                   deleteAction={deleteCategoryAction}
                   editFields={
                     <>
@@ -81,7 +89,7 @@ export default function CategoriesSettingsPage({ searchParams }: { searchParams:
         title="Categories"
         description="Asset categories with default replacement timelines."
         action={
-          <SetupCreateModal title="Create category" triggerLabel="Add Category" action={createCategoryAction}>
+          <SetupCreateModal title="Create category" triggerLabel="Add Category" action={createCategoryAction} schemaName="createCategory">
             <SetupTextField name="name" label="Name" required />
             <SetupTextField name="replacementYears" label="Replacement years" type="number" required defaultValue="3" />
             <SetupTextField name="disposalGraceMonths" label="Disposal grace (months)" type="number" required defaultValue="6" />

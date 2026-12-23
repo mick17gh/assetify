@@ -32,6 +32,9 @@ export const APP_ROUTES = {
   SETTINGS_REMINDERS: "/settings/reminders",
   SETTINGS_AUDIT: "/settings/audit",
   ACKNOWLEDGEMENTS: "/acknowledgements",
+  ORGANIZATIONS: "/organizations",
+  PLATFORM: "/platform",
+  PROVIDER_REPORTS: "/provider/reports",
 } as const;
 
 export const API_ROUTES = {

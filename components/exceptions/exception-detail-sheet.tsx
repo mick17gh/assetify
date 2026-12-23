@@ -102,7 +102,7 @@ export function ExceptionDetailSheet({
           {canWrite ? (
             <section className="space-y-3">
               {status === EXCEPTION_STATUS.IDENTIFIED ? (
-                <PendingForm action={transitionExceptionAction} successMessage="Exception assigned." className="space-y-2">
+                <PendingForm action={transitionExceptionAction} schemaName="transitionException" successMessage="Exception assigned." className="space-y-2">
                   <input type="hidden" name="exceptionId" value={exception.id} />
                   <input type="hidden" name="toStatus" value={EXCEPTION_STATUS.ASSIGNED} />
                   <UserLookupSelect
@@ -119,7 +119,7 @@ export function ExceptionDetailSheet({
                 <SimpleTransition exceptionId={exception.id} toStatus={EXCEPTION_STATUS.INVESTIGATING} label="Start investigation" />
               ) : null}
               {status === EXCEPTION_STATUS.INVESTIGATING ? (
-                <PendingForm action={transitionExceptionAction} successMessage="Exception resolved." className="space-y-2">
+                <PendingForm action={transitionExceptionAction} schemaName="transitionException" successMessage="Exception resolved." className="space-y-2">
                   <input type="hidden" name="exceptionId" value={exception.id} />
                   <input type="hidden" name="toStatus" value={EXCEPTION_STATUS.RESOLVED} />
                   <Label htmlFor="note">Resolution note</Label>
@@ -153,7 +153,7 @@ export function ExceptionDetailSheet({
 
 function SimpleTransition({ exceptionId, toStatus, label }: { exceptionId: string; toStatus: string; label: string }) {
   return (
-    <PendingForm action={transitionExceptionAction} successMessage="Exception updated.">
+    <PendingForm action={transitionExceptionAction} schemaName="transitionException" successMessage="Exception updated.">
       <input type="hidden" name="exceptionId" value={exceptionId} />
       <input type="hidden" name="toStatus" value={toStatus} />
       <Button type="submit" variant="outline" className="h-10 w-full cursor-pointer border-navy-200 sm:h-9 sm:w-auto">

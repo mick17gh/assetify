@@ -1,5 +1,8 @@
 "use server";
 
+import { failValidation, type ActionResult } from "@/lib/action-result";
+import { formDataToRecord } from "@/lib/form-data";
+import { reportExceptionSchema, transitionExceptionSchema } from "@/lib/validation/exception";
 import { revalidatePath } from "next/cache";
 import { EXCEPTION_STATUS, EXCEPTION_TYPE, PERMISSION_KEYS } from "@/constants";
 import { writeAuditLog } from "@/lib/audit";
@@ -17,13 +20,15 @@ function assertType(value: string): ExceptionType {
   return value as ExceptionType;
 }
 
-export async function reportExceptionAction(formData: FormData) {
+export async function reportExceptionAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_WRITE);
   const organizationId = requireOrganizationId(session);
-  const assetId = String(formData.get("assetId") ?? "") || null;
-  const description = String(formData.get("description") ?? "");
-  const type = assertType(String(formData.get("type") ?? ""));
+  const parsed = reportExceptionSchema.safeParse(formDataToRecord(formData));
+  if (!parsed.success) return failValidation(parsed.error);
+  const assetId = parsed.data.assetId || null;
+  const description = parsed.data.description;
+  const type = assertType(parsed.data.type);
 
   let branchId: string | null = null;
   if (assetId) {
@@ -35,7 +40,7 @@ export async function reportExceptionAction(formData: FormData) {
     branchId = asset.branchId;
   }
 
-  const dueRaw = String(formData.get("dueDate") ?? "");
+  const dueRaw = parsed.data.dueDate ?? "";
   const dueDate = dueRaw ? new Date(`${dueRaw}T00:00:00.000Z`) : null;
 
   await openException({
@@ -53,20 +58,22 @@ export async function reportExceptionAction(formData: FormData) {
   if (assetId) revalidatePath(`/assets/${assetId}`);
 }
 
-export async function transitionExceptionAction(formData: FormData) {
+export async function transitionExceptionAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_WRITE);
   const organizationId = requireOrganizationId(session);
-  const toStatus = String(formData.get("toStatus") ?? "") as ExceptionStatus;
+  const parsed = transitionExceptionSchema.safeParse(formDataToRecord(formData));
+  if (!parsed.success) return failValidation(parsed.error);
+  const toStatus = parsed.data.toStatus as ExceptionStatus;
   const allowed = new Set<string>(Object.values(EXCEPTION_STATUS));
   if (!allowed.has(toStatus)) throw new ExceptionTransitionError("Choose a status.");
 
   await transitionException({
-    exceptionId: String(formData.get("exceptionId") ?? ""),
+    exceptionId: parsed.data.exceptionId,
     organizationId,
     actorId: session.userId,
     toStatus,
-    note: String(formData.get("note") ?? ""),
+    note: parsed.data.note ?? "",
     assignedToId: String(formData.get("assignedToId") ?? "") || null,
   });
 

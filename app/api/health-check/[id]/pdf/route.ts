@@ -5,6 +5,7 @@ import { buildPdfReport } from "@/lib/export/report-export";
 import { assertPermission } from "@/lib/permissions";
 import { getRequiredSession } from "@/lib/session";
 import { PERMISSION_KEYS } from "@/constants";
+import { requireOrganizationId } from "@/lib/scoping";
 
 export const runtime = "nodejs";
 
@@ -14,7 +15,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   const { id } = await context.params;
 
   const assessment = await db.healthAssessment.findFirst({
-    where: { id, organizationId: session.organizationId ?? undefined },
+    where: { id, organizationId: requireOrganizationId(session) },
     include: { createdBy: { select: { name: true } }, recommendations: true },
   });
   if (!assessment) {

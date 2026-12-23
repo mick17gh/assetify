@@ -12,6 +12,7 @@ import { getOptionalQuery, SearchParams } from "@/lib/filters/query";
 import { resolvePagePaginationFromParams } from "@/lib/pagination/page";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { createRegionAction, deleteRegionAction, updateRegionAction } from "../actions";
+import { requireOrganizationId } from "@/lib/scoping";
 
 async function RegionsContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const session = await getRequiredSession();
@@ -22,7 +23,7 @@ async function RegionsContent({ searchParams }: { searchParams: Promise<SearchPa
   });
 
   const where: Prisma.RegionWhereInput = {
-    organizationId: session.organizationId ?? undefined,
+    organizationId: requireOrganizationId(session),
     ...(q ? { name: { contains: q, mode: "insensitive" } } : {}),
   };
 
@@ -57,6 +58,7 @@ async function RegionsContent({ searchParams }: { searchParams: Promise<SearchPa
                   recordId={region.id}
                   editTitle="Edit region"
                   updateAction={updateRegionAction}
+                    schemaName="updateRegion"
                   deleteAction={deleteRegionAction}
                   editFields={<SetupTextField name="name" label="Name" required defaultValue={region.name} />}
                 />
@@ -76,7 +78,7 @@ export default function RegionsSettingsPage({ searchParams }: { searchParams: Pr
         title="Regions"
         description="Group branches into regions. Every branch belongs to one region."
         action={
-          <SetupCreateModal title="Create region" triggerLabel="Add Region" action={createRegionAction}>
+          <SetupCreateModal title="Create region" triggerLabel="Add Region" action={createRegionAction} schemaName="createRegion">
             <SetupTextField name="name" label="Name" required />
           </SetupCreateModal>
         }

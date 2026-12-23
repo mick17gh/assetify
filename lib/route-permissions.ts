@@ -22,6 +22,9 @@ const ROUTE_RULES: RouteRule[] = [
   { prefix: APP_ROUTES.SETTINGS, permission: PERMISSION_KEYS.POLICY_MANAGE },
   { prefix: APP_ROUTES.USERS, permission: PERMISSION_KEYS.USER_MANAGE },
   { prefix: APP_ROUTES.STAFF, permission: PERMISSION_KEYS.ASSET_READ },
+  { prefix: APP_ROUTES.ORGANIZATIONS, permission: PERMISSION_KEYS.ORG_DIRECTORY },
+  { prefix: APP_ROUTES.PROVIDER_REPORTS, permission: PERMISSION_KEYS.PROVIDER_REPORTS },
+  { prefix: APP_ROUTES.PLATFORM, permission: PERMISSION_KEYS.PLATFORM_MANAGE },
 ];
 
 export function getPermissionForPath(pathname: string): PermissionKey | null {
@@ -44,4 +47,7 @@ export const NAV_LINKS = [
   { href: APP_ROUTES.STAFF, label: "Staff", permission: PERMISSION_KEYS.ASSET_READ },
   { href: APP_ROUTES.USERS, label: "Users", permission: PERMISSION_KEYS.USER_MANAGE },
   { href: APP_ROUTES.SETTINGS, label: "Settings", permission: PERMISSION_KEYS.POLICY_MANAGE },
+  { href: APP_ROUTES.ORGANIZATIONS, label: "Organizations", permission: PERMISSION_KEYS.ORG_DIRECTORY },
+  { href: APP_ROUTES.PROVIDER_REPORTS, label: "Provider reports", permission: PERMISSION_KEYS.PROVIDER_REPORTS },
+  { href: APP_ROUTES.PLATFORM, label: "Platform", permission: PERMISSION_KEYS.PLATFORM_MANAGE },
 ] as const;

@@ -1,5 +1,7 @@
 "use server";
 
+import { failValidation, type ActionResult } from "@/lib/action-result";
+
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { db } from "@/lib/db";
@@ -33,7 +35,7 @@ import {
 } from "@/lib/validation/depreciation";
 import { periodDepreciationRunSchema } from "@/lib/validation/asset";
 import { postPeriodDepreciationRun } from "@/lib/depreciation-period";
-import { formatZodError, parseOptionalCuid } from "@/lib/validation/helpers";
+import { assertBranchInOrg } from "@/lib/scoping";
 
 function orgId(session: Awaited<ReturnType<typeof getRequiredSession>>) {
   if (!session.organizationId) throw new Error(ERROR_MESSAGES.FORBIDDEN);
@@ -41,11 +43,11 @@ function orgId(session: Awaited<ReturnType<typeof getRequiredSession>>) {
 }
 
 // --- Organization ---
-export async function updateOrganizationAction(formData: FormData) {
+export async function updateOrganizationAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = updateOrganizationSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
   const type = parsed.data.organizationType;
   const industry = parsed.data.industry;
@@ -56,28 +58,34 @@ export async function updateOrganizationAction(formData: FormData) {
     throw new Error(ERROR_MESSAGES.INVALID_INPUT);
   }
 
-  await db.organization.update({
-    where: { id: orgId(session) },
-    data: {
-      name: parsed.data.name,
-      maintenanceCostThresholdPercent: parsed.data.maintenanceCostThresholdPercent,
-      organizationType: type ? (type as never) : null,
-      industry: industry || null,
-      primaryContactName: parsed.data.primaryContactName || null,
-      contactEmail: parsed.data.contactEmail || null,
-      contactPhone: parsed.data.contactPhone || null,
-      address: parsed.data.address || null,
-      isActive: parsed.data.isActive !== "false",
-    },
-  });
+  try {
+    await db.organization.update({
+      where: { id: orgId(session) },
+      data: {
+        name: parsed.data.name,
+        maintenanceCostThresholdPercent: parsed.data.maintenanceCostThresholdPercent,
+        organizationType: type ? (type as never) : null,
+        industry: industry || null,
+        primaryContactName: parsed.data.primaryContactName || null,
+        contactEmail: parsed.data.contactEmail || null,
+        contactPhone: parsed.data.contactPhone || null,
+        address: parsed.data.address || null,
+      },
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return { ok: false, fieldErrors: { name: "An organization with this name already exists for this service provider." } };
+    }
+    throw error;
+  }
   revalidatePath(APP_ROUTES.SETTINGS_ORGANIZATION);
 }
 
-export async function updateReminderSettingsAction(formData: FormData) {
+export async function updateReminderSettingsAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = reminderSettingsSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
   const organization = await db.organization.findUnique({ where: { id: orgId(session) } });
   const current = (organization?.settings as Record<string, unknown> | null) ?? {};
@@ -95,11 +103,11 @@ export async function updateReminderSettingsAction(formData: FormData) {
   revalidatePath(APP_ROUTES.SETTINGS_REMINDERS);
 }
 
-export async function updateFeatureSettingsAction(formData: FormData) {
+export async function updateFeatureSettingsAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = featureSettingsSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
   const organization = await db.organization.findUnique({ where: { id: orgId(session) } });
   const current = (organization?.settings as Record<string, unknown> | null) ?? {};
@@ -121,11 +129,11 @@ export async function updateFeatureSettingsAction(formData: FormData) {
 }
 
 // --- Branches ---
-export async function createBranchAction(formData: FormData) {
+export async function createBranchAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = createBranchSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
   const organizationId = orgId(session);
   const region = await db.region.findFirst({ where: { id: parsed.data.regionId, organizationId } });
@@ -144,11 +152,11 @@ export async function createBranchAction(formData: FormData) {
   revalidatePath(APP_ROUTES.SETTINGS_BRANCHES);
 }
 
-export async function updateBranchAction(formData: FormData) {
+export async function updateBranchAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = updateBranchSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
   const organizationId = orgId(session);
   const region = await db.region.findFirst({ where: { id: parsed.data.regionId, organizationId } });
@@ -166,11 +174,11 @@ export async function updateBranchAction(formData: FormData) {
   revalidatePath(APP_ROUTES.SETTINGS_BRANCHES);
 }
 
-export async function deleteBranchAction(formData: FormData) {
+export async function deleteBranchAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = deleteBranchSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
   const counts = await db.branch.findFirst({
     where: { id: parsed.data.id, organizationId: orgId(session) },
@@ -185,21 +193,21 @@ export async function deleteBranchAction(formData: FormData) {
   revalidatePath(APP_ROUTES.SETTINGS_BRANCHES);
 }
 
-export async function createRegionAction(formData: FormData) {
+export async function createRegionAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = createRegionSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
   await db.region.create({ data: { name: parsed.data.name, organizationId: orgId(session) } });
   revalidatePath(APP_ROUTES.SETTINGS_REGIONS);
   revalidatePath(APP_ROUTES.SETTINGS_BRANCHES);
 }
 
-export async function updateRegionAction(formData: FormData) {
+export async function updateRegionAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = updateRegionSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
   await db.region.updateMany({
     where: { id: parsed.data.id, organizationId: orgId(session) },
     data: { name: parsed.data.name },
@@ -207,11 +215,11 @@ export async function updateRegionAction(formData: FormData) {
   revalidatePath(APP_ROUTES.SETTINGS_REGIONS);
 }
 
-export async function deleteRegionAction(formData: FormData) {
+export async function deleteRegionAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = deleteRegionSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
   const region = await db.region.findFirst({
     where: { id: parsed.data.id, organizationId: orgId(session) },
     include: { _count: { select: { branches: true } } },
@@ -223,22 +231,25 @@ export async function deleteRegionAction(formData: FormData) {
 }
 
 // --- Categories ---
-export async function createCategoryAction(formData: FormData) {
+export async function createCategoryAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = createCategorySchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
-  await db.category.create({ data: parsed.data });
+  await db.category.create({ data: { ...parsed.data, organizationId: orgId(session) } });
   revalidatePath(APP_ROUTES.SETTINGS_CATEGORIES);
 }
 
-export async function updateCategoryAction(formData: FormData) {
+export async function updateCategoryAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = updateCategorySchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
+  const organizationId = orgId(session);
+  const existing = await db.category.findFirst({ where: { id: parsed.data.id, organizationId } });
+  if (!existing) throw new Error(ERROR_MESSAGES.NOT_FOUND);
   await db.category.update({
     where: { id: parsed.data.id },
     data: {
@@ -250,13 +261,16 @@ export async function updateCategoryAction(formData: FormData) {
   revalidatePath(APP_ROUTES.SETTINGS_CATEGORIES);
 }
 
-export async function deleteCategoryAction(formData: FormData) {
+export async function deleteCategoryAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = deleteCategorySchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
-  const count = await db.asset.count({ where: { categoryId: parsed.data.id } });
+  const organizationId = orgId(session);
+  const existing = await db.category.findFirst({ where: { id: parsed.data.id, organizationId } });
+  if (!existing) throw new Error(ERROR_MESSAGES.NOT_FOUND);
+  const count = await db.asset.count({ where: { categoryId: parsed.data.id, organizationId } });
   if (count) throw new Error("Cannot delete category with assets.");
 
   await db.category.delete({ where: { id: parsed.data.id } });
@@ -264,14 +278,15 @@ export async function deleteCategoryAction(formData: FormData) {
 }
 
 // --- Vendors ---
-export async function createVendorAction(formData: FormData) {
+export async function createVendorAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = createVendorSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
   await db.vendor.create({
     data: {
+      organizationId: orgId(session),
       name: parsed.data.name,
       email: parsed.data.email || null,
       phone: parsed.data.phone || null,
@@ -280,12 +295,15 @@ export async function createVendorAction(formData: FormData) {
   revalidatePath(APP_ROUTES.SETTINGS_VENDORS);
 }
 
-export async function updateVendorAction(formData: FormData) {
+export async function updateVendorAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = updateVendorSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
+  const organizationId = orgId(session);
+  const existing = await db.vendor.findFirst({ where: { id: parsed.data.id, organizationId } });
+  if (!existing) throw new Error(ERROR_MESSAGES.NOT_FOUND);
   await db.vendor.update({
     where: { id: parsed.data.id },
     data: {
@@ -297,33 +315,43 @@ export async function updateVendorAction(formData: FormData) {
   revalidatePath(APP_ROUTES.SETTINGS_VENDORS);
 }
 
-export async function deleteVendorAction(formData: FormData) {
+export async function deleteVendorAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = deleteVendorSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
+  const organizationId = orgId(session);
+  const existing = await db.vendor.findFirst({ where: { id: parsed.data.id, organizationId } });
+  if (!existing) throw new Error(ERROR_MESSAGES.NOT_FOUND);
   await db.vendor.delete({ where: { id: parsed.data.id } });
   revalidatePath(APP_ROUTES.SETTINGS_VENDORS);
 }
 
 // --- Departments / Rooms / Shelves ---
-export async function createDepartmentAction(formData: FormData) {
+export async function createDepartmentAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = createDepartmentSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
+  await assertBranchInOrg(parsed.data.branchId, orgId(session));
   await db.department.create({ data: parsed.data });
   revalidatePath(APP_ROUTES.SETTINGS_LOCATIONS);
 }
 
-export async function updateDepartmentAction(formData: FormData) {
+export async function updateDepartmentAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = updateDepartmentSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
+  const organizationId = orgId(session);
+  await assertBranchInOrg(parsed.data.branchId, organizationId);
+  const existing = await db.department.findFirst({
+    where: { id: parsed.data.id, branch: { organizationId } },
+  });
+  if (!existing) throw new Error(ERROR_MESSAGES.NOT_FOUND);
   await db.department.update({
     where: { id: parsed.data.id },
     data: { name: parsed.data.name, branchId: parsed.data.branchId },
@@ -331,35 +359,47 @@ export async function updateDepartmentAction(formData: FormData) {
   revalidatePath(APP_ROUTES.SETTINGS_LOCATIONS);
 }
 
-export async function deleteDepartmentAction(formData: FormData) {
+export async function deleteDepartmentAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = deleteDepartmentSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
-  const count = await db.asset.count({ where: { departmentId: parsed.data.id } });
+  const organizationId = orgId(session);
+  const existing = await db.department.findFirst({
+    where: { id: parsed.data.id, branch: { organizationId } },
+  });
+  if (!existing) throw new Error(ERROR_MESSAGES.NOT_FOUND);
+  const count = await db.asset.count({ where: { departmentId: parsed.data.id, organizationId } });
   if (count) throw new Error("Cannot delete department with assets.");
 
   await db.department.delete({ where: { id: parsed.data.id } });
   revalidatePath(APP_ROUTES.SETTINGS_LOCATIONS);
 }
 
-export async function createRoomAction(formData: FormData) {
+export async function createRoomAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = createRoomSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
+  await assertBranchInOrg(parsed.data.branchId, orgId(session));
   await db.room.create({ data: parsed.data });
   revalidatePath(APP_ROUTES.SETTINGS_LOCATIONS);
 }
 
-export async function updateRoomAction(formData: FormData) {
+export async function updateRoomAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = updateRoomSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
+  const organizationId = orgId(session);
+  await assertBranchInOrg(parsed.data.branchId, organizationId);
+  const existing = await db.room.findFirst({
+    where: { id: parsed.data.id, branch: { organizationId } },
+  });
+  if (!existing) throw new Error(ERROR_MESSAGES.NOT_FOUND);
   await db.room.update({
     where: { id: parsed.data.id },
     data: { name: parsed.data.name, branchId: parsed.data.branchId },
@@ -367,35 +407,53 @@ export async function updateRoomAction(formData: FormData) {
   revalidatePath(APP_ROUTES.SETTINGS_LOCATIONS);
 }
 
-export async function deleteRoomAction(formData: FormData) {
+export async function deleteRoomAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = deleteRoomSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
-  const count = await db.asset.count({ where: { roomId: parsed.data.id } });
+  const organizationId = orgId(session);
+  const existing = await db.room.findFirst({
+    where: { id: parsed.data.id, branch: { organizationId } },
+  });
+  if (!existing) throw new Error(ERROR_MESSAGES.NOT_FOUND);
+  const count = await db.asset.count({ where: { roomId: parsed.data.id, organizationId } });
   if (count) throw new Error("Cannot delete room with assets.");
 
   await db.room.delete({ where: { id: parsed.data.id } });
   revalidatePath(APP_ROUTES.SETTINGS_LOCATIONS);
 }
 
-export async function createShelfAction(formData: FormData) {
+export async function createShelfAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = createShelfSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
+  const room = await db.room.findFirst({
+    where: { id: parsed.data.roomId, branch: { organizationId: orgId(session) } },
+  });
+  if (!room) throw new Error(ERROR_MESSAGES.NOT_FOUND);
   await db.shelf.create({ data: parsed.data });
   revalidatePath(APP_ROUTES.SETTINGS_LOCATIONS);
 }
 
-export async function updateShelfAction(formData: FormData) {
+export async function updateShelfAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = updateShelfSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
+  const organizationId = orgId(session);
+  const room = await db.room.findFirst({
+    where: { id: parsed.data.roomId, branch: { organizationId } },
+  });
+  if (!room) throw new Error(ERROR_MESSAGES.NOT_FOUND);
+  const existing = await db.shelf.findFirst({
+    where: { id: parsed.data.id, room: { branch: { organizationId } } },
+  });
+  if (!existing) throw new Error(ERROR_MESSAGES.NOT_FOUND);
   await db.shelf.update({
     where: { id: parsed.data.id },
     data: { name: parsed.data.name, roomId: parsed.data.roomId },
@@ -403,13 +461,18 @@ export async function updateShelfAction(formData: FormData) {
   revalidatePath(APP_ROUTES.SETTINGS_LOCATIONS);
 }
 
-export async function deleteShelfAction(formData: FormData) {
+export async function deleteShelfAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = deleteShelfSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
-  const count = await db.asset.count({ where: { shelfId: parsed.data.id } });
+  const organizationId = orgId(session);
+  const existing = await db.shelf.findFirst({
+    where: { id: parsed.data.id, room: { branch: { organizationId } } },
+  });
+  if (!existing) throw new Error(ERROR_MESSAGES.NOT_FOUND);
+  const count = await db.asset.count({ where: { shelfId: parsed.data.id, organizationId } });
   if (count) throw new Error("Cannot delete shelf with assets.");
 
   await db.shelf.delete({ where: { id: parsed.data.id } });
@@ -417,11 +480,11 @@ export async function deleteShelfAction(formData: FormData) {
 }
 
 // --- Replacement policies ---
-export async function createReplacementPolicyAction(formData: FormData) {
+export async function createReplacementPolicyAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = replacementPolicySchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
   await db.replacementPolicy.create({
     data: { ...parsed.data, organizationId: orgId(session) },
@@ -429,11 +492,11 @@ export async function createReplacementPolicyAction(formData: FormData) {
   revalidatePath(APP_ROUTES.SETTINGS_POLICIES);
 }
 
-export async function updateReplacementPolicyAction(formData: FormData) {
+export async function updateReplacementPolicyAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = updateReplacementPolicySchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
   await db.replacementPolicy.updateMany({
     where: { id: parsed.data.id, organizationId: orgId(session) },
@@ -446,11 +509,11 @@ export async function updateReplacementPolicyAction(formData: FormData) {
   revalidatePath(APP_ROUTES.SETTINGS_POLICIES);
 }
 
-export async function deleteReplacementPolicyAction(formData: FormData) {
+export async function deleteReplacementPolicyAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = deleteReplacementPolicySchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
   await db.replacementPolicy.deleteMany({
     where: { id: parsed.data.id, organizationId: orgId(session) },
@@ -459,11 +522,11 @@ export async function deleteReplacementPolicyAction(formData: FormData) {
 }
 
 // --- Depreciation policies ---
-export async function createDepreciationPolicyAction(formData: FormData) {
+export async function createDepreciationPolicyAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = depreciationPolicySchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
   await db.depreciationPolicy.create({
     data: {
@@ -486,11 +549,11 @@ export async function createDepreciationPolicyAction(formData: FormData) {
   revalidatePath(APP_ROUTES.SETTINGS_DEPRECIATION);
 }
 
-export async function updateDepreciationPolicyAction(formData: FormData) {
+export async function updateDepreciationPolicyAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = updateDepreciationPolicySchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
   await db.depreciationPolicy.updateMany({
     where: { id: parsed.data.id, organizationId: orgId(session) },
@@ -514,11 +577,11 @@ export async function updateDepreciationPolicyAction(formData: FormData) {
   revalidatePath(APP_ROUTES.SETTINGS_DEPRECIATION);
 }
 
-export async function deleteDepreciationPolicyAction(formData: FormData) {
+export async function deleteDepreciationPolicyAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   const parsed = deleteDepreciationPolicySchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
   await db.depreciationPolicy.deleteMany({
     where: { id: parsed.data.id, organizationId: orgId(session) },
@@ -526,13 +589,13 @@ export async function deleteDepreciationPolicyAction(formData: FormData) {
   revalidatePath(APP_ROUTES.SETTINGS_DEPRECIATION);
 }
 
-export async function runPeriodDepreciationAction(formData: FormData) {
+export async function runPeriodDepreciationAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.POLICY_MANAGE);
   if (!session.organizationId) throw new Error(ERROR_MESSAGES.FORBIDDEN);
 
   const parsed = periodDepreciationRunSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(formatZodError(parsed.error));
+  if (!parsed.success) return failValidation(parsed.error);
 
   const periodStart = new Date(`${parsed.data.periodStart}T00:00:00.000Z`);
   const periodEnd = new Date(`${parsed.data.periodEnd}T23:59:59.999Z`);

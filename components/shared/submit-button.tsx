@@ -22,7 +22,6 @@ export function SubmitButton({
 }) {
   const { pending: formStatusPending } = useFormStatus();
   const pendingFormPending = usePendingForm();
-  const formValid = useFormValidity();
   const pending = formStatusPending || pendingFormPending;
 
   return (
@@ -30,7 +29,7 @@ export function SubmitButton({
       type="submit"
       variant={variant}
       size={size}
-      disabled={pending || disabled || !formValid}
+      disabled={pending || disabled}
       aria-busy={pending}
       className={className}
     >

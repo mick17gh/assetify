@@ -1,9 +1,10 @@
 import { cache } from "react";
 import { db } from "@/lib/db";
 import type { AppSession } from "@/lib/session";
+import { requireOrganizationId } from "@/lib/scoping";
 
 export const getReferenceDataForSession = cache(async (session: AppSession) => {
-  const orgId = session.organizationId ?? undefined;
+  const orgId = requireOrganizationId(session);
   const branchFilter = session.branchId ? { branchId: session.branchId } : {};
 
   const [branches, categories, vendors, users, departments, rooms, shelves, regions] = await Promise.all([
@@ -12,8 +13,13 @@ export const getReferenceDataForSession = cache(async (session: AppSession) => {
       orderBy: { name: "asc" },
       select: { id: true, name: true, code: true, regionId: true },
     }),
-    db.category.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
-    db.vendor.findMany({ orderBy: { updatedAt: "desc" }, take: 50, select: { id: true, name: true } }),
+    db.category.findMany({ where: { organizationId: orgId }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.vendor.findMany({
+      where: { organizationId: orgId },
+      orderBy: { updatedAt: "desc" },
+      take: 50,
+      select: { id: true, name: true },
+    }),
     db.user.findMany({
       where: { organizationId: orgId, isActive: true, ...branchFilter },
       orderBy: { updatedAt: "desc" },

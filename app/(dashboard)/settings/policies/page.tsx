@@ -16,6 +16,7 @@ import {
   deleteReplacementPolicyAction,
   updateReplacementPolicyAction,
 } from "../actions";
+import { requireOrganizationId } from "@/lib/scoping";
 
 async function PoliciesContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const session = await getRequiredSession();
@@ -26,12 +27,16 @@ async function PoliciesContent({ searchParams }: { searchParams: Promise<SearchP
   });
 
   const where = {
-    organizationId: session.organizationId ?? undefined,
+    organizationId: requireOrganizationId(session),
     ...(q ? { category: { name: { contains: q, mode: "insensitive" as const } } } : {}),
   };
 
   const [categories, rows, totalCount] = await Promise.all([
-    db.category.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.category.findMany({
+      where: { organizationId: requireOrganizationId(session) },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
     db.replacementPolicy.findMany({
       where,
       include: { category: true },
@@ -46,7 +51,7 @@ async function PoliciesContent({ searchParams }: { searchParams: Promise<SearchP
   return (
     <>
       <div className={`${pageActionGroupClass} mb-4 sm:ml-auto`}>
-        <SetupCreateModal title="Create policy" triggerLabel="Add Policy" action={createReplacementPolicyAction}>
+        <SetupCreateModal title="Create policy" triggerLabel="Add Policy" action={createReplacementPolicyAction} schemaName="replacementPolicy">
           <ReferenceSelect name="categoryId" label="Category" options={categoryOptions} required />
           <SetupTextField name="replacementYears" label="Replacement years" type="number" required defaultValue="3" />
           <SetupTextField name="disposalGraceMonths" label="Grace months" type="number" required defaultValue="6" />
@@ -78,6 +83,7 @@ async function PoliciesContent({ searchParams }: { searchParams: Promise<SearchP
                     recordId={row.id}
                     editTitle="Edit policy"
                     updateAction={updateReplacementPolicyAction}
+                    schemaName="updateReplacementPolicy"
                     deleteAction={deleteReplacementPolicyAction}
                     editFields={
                       <>

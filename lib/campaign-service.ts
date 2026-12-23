@@ -168,7 +168,10 @@ export async function recordVerification(input: {
       select: { id: true },
     });
     if (!branch) throw new Error("Branch not found.");
-    const category = await db.category.findFirst({ where: { id: draft.categoryId }, select: { id: true } });
+    const category = await db.category.findFirst({
+      where: { id: draft.categoryId, organizationId },
+      select: { id: true },
+    });
     if (!category) throw new Error("Category not found.");
     const duplicate = await db.asset.findFirst({
       where: { organizationId, ain: draft.ain },

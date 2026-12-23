@@ -4,6 +4,7 @@ import type { AppSession } from "@/lib/session";
 import { canAccessReport, canExportReports, canViewReports } from "@/lib/reports/permissions";
 import type { ReportId } from "@/lib/reports/types";
 import { Prisma } from "@/lib/generated/prisma/client";
+import { isOrgWideRole } from "@/lib/roles";
 
 export function permissionsForSession(session: AppSession): readonly string[] {
   return ROLE_PERMISSIONS[session.role] ?? [];
@@ -36,7 +37,7 @@ export function resolveReportScope(
     return { assetWhere: base, scopeName: "All accessible branches" };
   }
 
-  if (session.role !== "ADMIN" && session.branchId && session.branchId !== scopeId) {
+  if (!isOrgWideRole(session.role) && session.branchId && session.branchId !== scopeId) {
     throw new Error("You cannot select a branch outside your scope.");
   }
 

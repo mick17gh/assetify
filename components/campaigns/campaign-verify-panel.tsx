@@ -7,6 +7,7 @@ import { EnumSelect } from "@/components/shared/enum-select";
 import { ReferenceSelect, type ReferenceOption } from "@/components/shared/reference-selects";
 import { SetupTextField } from "@/components/settings/setup-create-modal";
 import { PendingForm } from "@/components/shared/pending-form";
+import { FormLegend } from "@/components/shared/form-legend";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { pageActionGroupClass } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
@@ -54,7 +55,7 @@ export function CampaignVerifyPanel({
       <div className={pageActionGroupClass}>
         {assetId ? (
           <>
-            <PendingForm action={verifyAssetAction} successMessage="Verification recorded.">
+            <PendingForm action={verifyAssetAction} schemaName="verifyAsset" successMessage="Verification recorded.">
               <input type="hidden" name="campaignId" value={campaignId} />
               <input type="hidden" name="assetId" value={assetId} />
               <input type="hidden" name="outcome" value={VERIFICATION_OUTCOME.VERIFIED} />
@@ -73,11 +74,13 @@ export function CampaignVerifyPanel({
                 </DialogHeader>
                 <PendingForm
                   action={verifyAssetAction}
+                  schemaName="verifyAsset"
                   successMessage="Verification recorded."
                   onSuccess={() => setNotFoundOpen(false)}
                   className="flex min-h-0 flex-1 flex-col"
                 >
                   <DialogBody className="space-y-3 pb-2">
+                    <FormLegend />
                     <input type="hidden" name="campaignId" value={campaignId} />
                     <input type="hidden" name="assetId" value={assetId} />
                     <input type="hidden" name="outcome" value={VERIFICATION_OUTCOME.NOT_FOUND} />
@@ -128,11 +131,13 @@ export function CampaignVerifyPanel({
             </DialogHeader>
             <PendingForm
               action={verifyAssetAction}
+              schemaName="verifyAsset"
               successMessage="Verification recorded."
               onSuccess={() => setOpen(false)}
               className="flex min-h-0 flex-1 flex-col"
             >
               <DialogBody className="space-y-3 pb-2">
+                <FormLegend />
                 <input type="hidden" name="campaignId" value={campaignId} />
                 {assetId ? <input type="hidden" name="assetId" value={assetId} /> : null}
                 <input type="hidden" name="outcome" value={assetId ? VERIFICATION_OUTCOME.EXCEPTION : VERIFICATION_OUTCOME.UNREGISTERED} />

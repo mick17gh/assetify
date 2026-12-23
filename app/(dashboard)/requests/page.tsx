@@ -7,18 +7,20 @@ import { TablePagination } from "@/components/shared/table-pagination";
 import { db } from "@/lib/db";
 import { getRequiredSession } from "@/lib/session";
 import { hasPermission } from "@/lib/permissions";
+import { isOrgWideRole } from "@/lib/roles";
 import { ASSET_REQUEST_STATUS, ASSET_REQUEST_URGENCY, PERMISSION_KEYS, USER_ROLES } from "@/constants";
 import { getReferenceDataForSession } from "@/lib/reference-data";
 import { getOptionalQuery, SearchParams } from "@/lib/filters/query";
 import { resolvePagePaginationFromParams } from "@/lib/pagination/page";
 import { Prisma } from "@/lib/generated/prisma/client";
+import { requireOrganizationId } from "@/lib/scoping";
 
 export default async function AssetRequestsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const session = await getRequiredSession();
   const canRequest = hasPermission(session.role, PERMISSION_KEYS.ASSET_REQUEST);
   const canApprove = hasPermission(session.role, PERMISSION_KEYS.ASSET_APPROVE);
   const canFulfill = hasPermission(session.role, PERMISSION_KEYS.ASSET_WRITE);
-  const isAdmin = session.role === USER_ROLES.ADMIN;
+  const isAdmin = isOrgWideRole(session.role);
 
   const params = await searchParams;
   const q = getOptionalQuery(params, "q");
@@ -33,7 +35,7 @@ export default async function AssetRequestsPage({ searchParams }: { searchParams
   const urgencyValues = Object.values(ASSET_REQUEST_URGENCY);
 
   const where: Prisma.AssetRequestWhereInput = {
-    organizationId: session.organizationId ?? undefined,
+    organizationId: requireOrganizationId(session),
     ...(isAdmin
       ? branchFilter
         ? { branchId: branchFilter }
@@ -81,7 +83,7 @@ export default async function AssetRequestsPage({ searchParams }: { searchParams
     db.assetRequest.count({ where }),
     db.asset.findMany({
       where: {
-        organizationId: session.organizationId ?? undefined,
+        organizationId: requireOrganizationId(session),
         isActive: true,
         ...(session.branchId && !isAdmin ? { branchId: session.branchId } : {}),
       },

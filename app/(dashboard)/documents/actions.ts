@@ -1,23 +1,18 @@
 "use server";
 
+import { failValidation, type ActionResult } from "@/lib/action-result";
+
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
 import { db } from "@/lib/db";
-import { APP_ROUTES, DOCUMENT_TYPE, ERROR_MESSAGES, PERMISSION_KEYS } from "@/constants";
+import { APP_ROUTES, ERROR_MESSAGES, PERMISSION_KEYS } from "@/constants";
 import { assertPermission } from "@/lib/permissions";
 import { getRequiredSession } from "@/lib/session";
 import { writeAuditLog } from "@/lib/audit";
-import { deleteDocumentSchema, updateDocumentSchema } from "@/lib/validation/document";
-import { enumFromConst } from "@/lib/validation/helpers";
+import { createDocumentSchema, deleteDocumentSchema, updateDocumentSchema } from "@/lib/validation/document";
 import { deleteStoredFile, uploadAssetFileToSpaces } from "@/lib/storage/spaces";
+import { requireOrganizationId } from "@/lib/scoping";
 
-const createDocumentSchema = z.object({
-  assetId: z.string().cuid(),
-  documentType: enumFromConst(DOCUMENT_TYPE),
-  displayName: z.string().trim().min(1).max(200),
-});
-
-export async function uploadDocumentFromRepositoryAction(formData: FormData) {
+export async function uploadDocumentFromRepositoryAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.DOCUMENT_WRITE);
 
@@ -29,10 +24,10 @@ export async function uploadDocumentFromRepositoryAction(formData: FormData) {
     documentType: String(formData.get("documentType") ?? ""),
     displayName: String(formData.get("displayName") ?? "").trim() || file.name,
   });
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
   const asset = await db.asset.findFirst({
-    where: { id: parsed.data.assetId, organizationId: session.organizationId ?? undefined },
+    where: { id: parsed.data.assetId, organizationId: requireOrganizationId(session) },
     select: { id: true, branchId: true },
   });
   if (!asset) throw new Error("Asset not found.");
@@ -65,7 +60,7 @@ export async function uploadDocumentFromRepositoryAction(formData: FormData) {
   revalidatePath(`/assets/${parsed.data.assetId}`);
 }
 
-export async function updateDocumentTypeAction(formData: FormData) {
+export async function updateDocumentTypeAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.DOCUMENT_WRITE);
 
@@ -74,10 +69,10 @@ export async function updateDocumentTypeAction(formData: FormData) {
     documentType: String(formData.get("documentType") ?? ""),
     displayName: String(formData.get("displayName") ?? ""),
   });
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
   const doc = await db.assetDocument.findFirst({
-    where: { id: parsed.data.id, asset: { organizationId: session.organizationId ?? undefined } },
+    where: { id: parsed.data.id, asset: { organizationId: requireOrganizationId(session) } },
     include: { asset: { select: { id: true, branchId: true } } },
   });
   if (!doc) throw new Error("Document not found.");
@@ -130,15 +125,15 @@ export async function updateDocumentTypeAction(formData: FormData) {
   revalidatePath(`/assets/${doc.asset.id}`);
 }
 
-export async function deleteDocumentFromRepositoryAction(formData: FormData) {
+export async function deleteDocumentFromRepositoryAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.DOCUMENT_WRITE);
 
   const parsed = deleteDocumentSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
   const doc = await db.assetDocument.findFirst({
-    where: { id: parsed.data.id, asset: { organizationId: session.organizationId ?? undefined } },
+    where: { id: parsed.data.id, asset: { organizationId: requireOrganizationId(session) } },
     include: { asset: { select: { id: true, branchId: true } } },
   });
   if (!doc) throw new Error("Document not found.");

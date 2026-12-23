@@ -9,6 +9,7 @@ import { OptionalReferenceSelect, ReferenceSelect } from "@/components/shared/re
 import { SetupTextField } from "@/components/settings/setup-create-modal";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { PendingForm } from "@/components/shared/pending-form";
+import { FormLegend } from "@/components/shared/form-legend";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { APP_ROUTES, FEATURE_FLAGS, MOVEMENT_TYPE } from "@/constants";
 import type { BranchRoom, MovementFormOptions, RoomShelf } from "@/lib/qr/asset-scan-profile";
@@ -128,8 +129,10 @@ export function AssetMovementForm({
             router.refresh();
           }}
           successMessage="Movement recorded."
+          schemaName="createMovement"
           className="space-y-3"
         >
+          <FormLegend />
           {showAssetSelect ? (
             <AssetLookupSelect
               name="assetId"

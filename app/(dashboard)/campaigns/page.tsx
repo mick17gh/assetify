@@ -47,7 +47,11 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
-    db.category.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.category.findMany({
+      where: { organizationId },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
     db.region.findMany({ where: { organizationId }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
   const verifiedByCampaign = new Map(verifiedGroups.map((row) => [row.campaignId, row._count._all]));

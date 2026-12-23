@@ -7,12 +7,16 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FormLegend, RequiredMark } from "@/components/shared/form-legend";
+import { forgotPasswordSchema } from "@/lib/validation/auth";
+import { zodFieldErrors } from "@/lib/action-result";
 
 export function ForgotPasswordForm() {
   const [email, setEmail] = useState("");
   const [pending, setPending] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   return (
     <Card className="w-full max-w-md border-navy-200">
@@ -22,8 +26,16 @@ export function ForgotPasswordForm() {
       <CardContent>
         <form
           className="space-y-4"
+          noValidate
           onSubmit={async (event) => {
             event.preventDefault();
+            const parsed = forgotPasswordSchema.safeParse({ email });
+            if (!parsed.success) {
+              setFieldErrors(zodFieldErrors(parsed.error));
+              setError(null);
+              return;
+            }
+            setFieldErrors({});
             setPending(true);
             setError(null);
             const result = await authClient.requestPasswordReset({
@@ -39,14 +51,20 @@ export function ForgotPasswordForm() {
           }}
         >
           <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
+            <FormLegend />
+            <Label htmlFor="email">
+              Email
+              <RequiredMark />
+            </Label>
             <Input
               id="email"
               type="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               required
+              aria-required
             />
+            {fieldErrors.email ? <p className="text-xs text-rose-600">{fieldErrors.email}</p> : null}
           </div>
           {error ? <p className="text-sm text-red-600">{error}</p> : null}
           {done ? <p className="text-sm text-emerald-700">Reset link sent. Check inbox.</p> : null}

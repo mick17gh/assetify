@@ -10,6 +10,7 @@ import { getRequiredSession } from "@/lib/session";
 import { getOptionalQuery, SearchParams } from "@/lib/filters/query";
 import { resolvePagePaginationFromParams } from "@/lib/pagination/page";
 import { Prisma } from "@/lib/generated/prisma/client";
+import { requireOrganizationId } from "@/lib/scoping";
 
 type LocationTab = "departments" | "rooms" | "shelves";
 
@@ -20,7 +21,7 @@ function resolveTab(value: string | undefined): LocationTab {
 
 async function LocationsContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const session = await getRequiredSession();
-  const orgId = session.organizationId ?? undefined;
+  const orgId = requireOrganizationId(session);
   const params = await searchParams;
   const q = getOptionalQuery(params, "q");
   const activeTab = resolveTab(getOptionalQuery(params, "tab"));

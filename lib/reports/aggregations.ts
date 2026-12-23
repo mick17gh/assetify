@@ -16,6 +16,7 @@ import { getReportCatalogEntry } from "@/lib/reports/catalog";
 import type { AppSession } from "@/lib/session";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { describeAuditAction } from "@/lib/audit-labels";
+import { requireOrganizationId } from "@/lib/scoping";
 
 type Scope = { assetWhere: Prisma.AssetWhereInput; scopeName: string; branchId?: string };
 
@@ -81,7 +82,7 @@ export async function buildExecutiveOverview(
     }),
     db.assetException.count({
       where: {
-        organizationId: session.organizationId ?? undefined,
+        organizationId: requireOrganizationId(session),
         status: { in: ["IDENTIFIED", "ASSIGNED", "INVESTIGATING"] },
         ...(scope.branchId ? { asset: { branchId: scope.branchId } } : {}),
       },
@@ -346,7 +347,7 @@ export async function buildPhysicalVerification(
 ): Promise<ReportDataPayload> {
   const campaigns = await db.verificationCampaign.findMany({
     where: {
-      organizationId: session.organizationId ?? undefined,
+      organizationId: requireOrganizationId(session),
       OR: [
         { startDate: { lte: input.endDate }, endDate: { gte: input.startDate } },
         { createdAt: { gte: input.startDate, lte: input.endDate } },
@@ -526,7 +527,7 @@ export async function buildLifecycleReplacementDisposal(
     }),
     db.assetDisposalRecord.findMany({
       where: {
-        organizationId: session.organizationId ?? undefined,
+        organizationId: requireOrganizationId(session),
         disposalDate: { gte: input.startDate, lte: input.endDate },
         asset: scope.assetWhere,
       },
@@ -534,7 +535,7 @@ export async function buildLifecycleReplacementDisposal(
       take: 2000,
     }),
     db.depreciationPolicy.findMany({
-      where: { organizationId: session.organizationId ?? undefined },
+      where: { organizationId: requireOrganizationId(session) },
     }),
   ]);
   const policyByCategory = new Map(policies.map((p) => [p.categoryId, p]));
@@ -609,7 +610,7 @@ export async function buildExceptionsRisk(
 ): Promise<ReportDataPayload> {
   const exceptions = await db.assetException.findMany({
     where: {
-      organizationId: session.organizationId ?? undefined,
+      organizationId: requireOrganizationId(session),
       identifiedAt: { gte: input.startDate, lte: input.endDate },
       ...(scope.branchId ? { OR: [{ branchId: scope.branchId }, { asset: { branchId: scope.branchId } }] } : {}),
     },
@@ -677,7 +678,7 @@ export async function buildManagementMaturity(
 ): Promise<ReportDataPayload> {
   const assessments = await db.healthAssessment.findMany({
     where: {
-      organizationId: session.organizationId ?? undefined,
+      organizationId: requireOrganizationId(session),
       createdAt: { gte: input.startDate, lte: input.endDate },
     },
     include: { recommendations: true, createdBy: { select: { name: true } } },
@@ -736,7 +737,7 @@ export async function buildAssetAuditTrail(
   const [logs, movements, statusHistory, maintenance, disposals] = await Promise.all([
     db.auditLog.findMany({
       where: {
-        organizationId: session.organizationId ?? undefined,
+        organizationId: requireOrganizationId(session),
         createdAt: { gte: input.startDate, lte: input.endDate },
         ...(input.assetId ? { entityId: input.assetId } : {}),
         entityType: { in: ["Asset", "AssetMovement", "MaintenanceRecord", "AssetException"] },
@@ -778,7 +779,7 @@ export async function buildAssetAuditTrail(
     }),
     db.assetDisposalRecord.findMany({
       where: {
-        organizationId: session.organizationId ?? undefined,
+        organizationId: requireOrganizationId(session),
         disposalDate: { gte: input.startDate, lte: input.endDate },
         ...(input.assetId ? { assetId: input.assetId } : {}),
         asset: scope.branchId ? { branchId: scope.branchId } : undefined,
@@ -936,7 +937,7 @@ export async function buildSystemSecurityAudit(
 ): Promise<ReportDataPayload> {
   const logs = await db.auditLog.findMany({
     where: {
-      organizationId: session.organizationId ?? undefined,
+      organizationId: requireOrganizationId(session),
       createdAt: { gte: input.startDate, lte: input.endDate },
       ...(scope.branchId ? { branchId: scope.branchId } : {}),
     },
@@ -992,7 +993,7 @@ export async function buildSystemSecurityAudit(
 
   const inactiveElevated = await db.user.count({
     where: {
-      organizationId: session.organizationId ?? undefined,
+      organizationId: requireOrganizationId(session),
       isActive: false,
       role: { in: ["ADMIN", "MANAGER"] },
     },

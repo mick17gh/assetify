@@ -61,9 +61,9 @@ export async function searchUsersForPicker(input: {
   return users.map(toOption);
 }
 
-export async function getUserPickerOptionById(id: string): Promise<PickerOption | null> {
-  const user = await db.user.findUnique({
-    where: { id },
+export async function getUserPickerOptionById(id: string, organizationId: string): Promise<PickerOption | null> {
+  const user = await db.user.findFirst({
+    where: { id, organizationId },
     select: { id: true, name: true, email: true },
   });
   return user ? toOption(user) : null;

@@ -1,5 +1,7 @@
 "use server";
 
+import { failValidation, type ActionResult } from "@/lib/action-result";
+
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import {
@@ -14,16 +16,18 @@ import { getRequiredSession } from "@/lib/session";
 import { writeAuditLog } from "@/lib/audit";
 import { createMovementSchema } from "@/lib/validation/movement";
 import { parseOptionalCuid } from "@/lib/validation/helpers";
+import { requireOrganizationId } from "@/lib/scoping";
+import { isOrgWideRole } from "@/lib/roles";
 
-export async function createAssetMovementAction(formData: FormData) {
+export async function createAssetMovementAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.LOCATION_UPDATE);
 
   const parsed = createMovementSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
   const asset = await db.asset.findFirst({
-    where: { id: parsed.data.assetId, organizationId: session.organizationId ?? undefined },
+    where: { id: parsed.data.assetId, organizationId: requireOrganizationId(session) },
     include: { room: true, shelf: true },
   });
   if (!asset) throw new Error("Asset not found.");
@@ -46,7 +50,7 @@ export async function createAssetMovementAction(formData: FormData) {
 
   if (nextBranchId) {
     const branch = await db.branch.findFirst({
-      where: { id: nextBranchId, organizationId: session.organizationId ?? undefined },
+      where: { id: nextBranchId, organizationId: requireOrganizationId(session) },
       select: { id: true },
     });
     if (!branch) throw new Error("Target branch not found.");
@@ -59,7 +63,7 @@ export async function createAssetMovementAction(formData: FormData) {
     const room = await db.room.findFirst({
       where: {
         id: nextRoomId,
-        branch: { organizationId: session.organizationId ?? undefined },
+        branch: { organizationId: requireOrganizationId(session) },
       },
       select: { id: true, branchId: true },
     });
@@ -73,7 +77,7 @@ export async function createAssetMovementAction(formData: FormData) {
     const shelf = await db.shelf.findFirst({
       where: {
         id: nextShelfId,
-        room: { branch: { organizationId: session.organizationId ?? undefined } },
+        room: { branch: { organizationId: requireOrganizationId(session) } },
       },
       select: { id: true, roomId: true, room: { select: { branchId: true } } },
     });
@@ -87,7 +91,7 @@ export async function createAssetMovementAction(formData: FormData) {
     const department = await db.department.findFirst({
       where: {
         id: nextDepartmentId,
-        branch: { organizationId: session.organizationId ?? undefined },
+        branch: { organizationId: requireOrganizationId(session) },
       },
       select: { id: true, branchId: true },
     });
@@ -101,7 +105,7 @@ export async function createAssetMovementAction(formData: FormData) {
 
   if (nextCustodianId) {
     const custodian = await db.user.findFirst({
-      where: { id: nextCustodianId, organizationId: session.organizationId ?? undefined },
+      where: { id: nextCustodianId, organizationId: requireOrganizationId(session) },
       select: { id: true },
     });
     if (!custodian) throw new Error("Target custodian not found.");
@@ -213,7 +217,7 @@ export async function createAssetMovementAction(formData: FormData) {
   await writeAuditLog({
     actorUserId: session.userId,
     organizationId: session.organizationId,
-    branchId: session.role === USER_ROLES.ADMIN ? resolvedBranchId : session.branchId,
+    branchId: isOrgWideRole(session.role) ? resolvedBranchId : session.branchId,
     action: "asset.movement.create",
     entityType: "AssetMovement",
     entityId: asset.id,

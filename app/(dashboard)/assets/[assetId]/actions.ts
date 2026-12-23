@@ -1,5 +1,7 @@
 "use server";
 
+import { failValidation, type ActionResult } from "@/lib/action-result";
+
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { getRequiredSession } from "@/lib/session";
@@ -24,12 +26,15 @@ import {
 } from "@/lib/validation/asset";
 import { recordDisposalSchema } from "@/lib/validation/disposal";
 import { calculateAssetValuation } from "@/lib/depreciation-service";
-import { formatZodError, parseOptionalCuid } from "@/lib/validation/helpers";
 import { syncReplacementForAsset } from "@/lib/replacement-service";
 import { syncRemindersForAsset } from "@/lib/reminder-service";
 import { deleteStoredFile, uploadAssetFileToSpaces } from "@/lib/storage/spaces";
+import { parseOptionalCuid } from "@/lib/validation/helpers";
+import { requireOrganizationId } from "@/lib/scoping";
+import { isOrgWideRole } from "@/lib/roles";
+import { recommendDisposalSchema, workOrderSchema } from "@/lib/validation/form-schemas";
 
-export async function uploadAssetPhotoAction(formData: FormData) {
+export async function uploadAssetPhotoAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_WRITE);
   const assetId = String(formData.get("assetId") ?? "");
@@ -37,7 +42,7 @@ export async function uploadAssetPhotoAction(formData: FormData) {
   if (!assetId || !(file instanceof File)) throw new Error("Invalid photo upload payload.");
 
   const asset = await db.asset.findFirst({
-    where: { id: assetId, organizationId: session.organizationId ?? undefined },
+    where: { id: assetId, organizationId: requireOrganizationId(session) },
   });
   if (!asset) throw new Error("Asset not found.");
 
@@ -63,7 +68,7 @@ export async function uploadAssetPhotoAction(formData: FormData) {
   revalidatePath(`/assets/${assetId}`);
 }
 
-export async function uploadAssetDocumentAction(formData: FormData) {
+export async function uploadAssetDocumentAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.DOCUMENT_WRITE);
   const assetId = String(formData.get("assetId") ?? "");
@@ -72,7 +77,7 @@ export async function uploadAssetDocumentAction(formData: FormData) {
   if (!assetId || !(file instanceof File)) throw new Error("Invalid document upload payload.");
 
   const asset = await db.asset.findFirst({
-    where: { id: assetId, organizationId: session.organizationId ?? undefined },
+    where: { id: assetId, organizationId: requireOrganizationId(session) },
   });
   if (!asset) throw new Error("Asset not found.");
 
@@ -108,7 +113,7 @@ export async function uploadAssetDocumentAction(formData: FormData) {
   revalidatePath(`/assets/${assetId}`);
 }
 
-export async function updateAssetDetailsAction(formData: FormData) {
+export async function updateAssetDetailsAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_WRITE);
   const assetId = String(formData.get("assetId") ?? "");
@@ -117,7 +122,7 @@ export async function updateAssetDetailsAction(formData: FormData) {
   if (!assetId || !name.trim()) throw new Error("Asset name is required.");
 
   const before = await db.asset.findFirst({
-    where: { id: assetId, organizationId: session.organizationId ?? undefined },
+    where: { id: assetId, organizationId: requireOrganizationId(session) },
     select: {
       name: true,
       description: true,
@@ -139,7 +144,7 @@ export async function updateAssetDetailsAction(formData: FormData) {
   });
   if (!before) throw new Error("Asset not found.");
 
-  const isAdmin = session.role === USER_ROLES.ADMIN;
+  const isAdmin = isOrgWideRole(session.role);
   const fields = [
     "name",
     "description",
@@ -202,7 +207,7 @@ export async function updateAssetDetailsAction(formData: FormData) {
     if (!REGEX.CURRENCY.test(purchaseCost)) throw new Error("Invalid purchase cost.");
 
     const category = await db.category.findFirst({
-      where: { id: categoryId },
+      where: { id: categoryId, organizationId: requireOrganizationId(session) },
       select: { id: true },
     });
     if (!category) throw new Error("Category not found.");
@@ -213,7 +218,7 @@ export async function updateAssetDetailsAction(formData: FormData) {
   }
 
   await db.asset.updateMany({
-    where: { id: assetId, organizationId: session.organizationId ?? undefined },
+    where: { id: assetId, organizationId: requireOrganizationId(session) },
     data,
   });
 
@@ -259,13 +264,19 @@ export async function updateAssetDetailsAction(formData: FormData) {
   revalidatePath("/assets");
 }
 
-export async function createWorkOrderAction(formData: FormData) {
+export async function createWorkOrderAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_WRITE);
-  const assetId = String(formData.get("assetId") ?? "");
-  const description = String(formData.get("description") ?? "");
-  const dueDateRaw = String(formData.get("dueDate") ?? "");
-  if (!assetId || !description.trim()) throw new Error("Work order description is required.");
+  const parsed = workOrderSchema.safeParse(Object.fromEntries(formData.entries()));
+  if (!parsed.success) return failValidation(parsed.error);
+  const assetId = parsed.data.assetId;
+  const description = parsed.data.description;
+  const dueDateRaw = parsed.data.dueDate ?? "";
+  const asset = await db.asset.findFirst({
+    where: { id: assetId, organizationId: requireOrganizationId(session) },
+    select: { id: true },
+  });
+  if (!asset) throw new Error("Asset not found.");
 
   await db.maintenanceRecord.create({
     data: {
@@ -290,14 +301,14 @@ export async function createWorkOrderAction(formData: FormData) {
   revalidatePath(`/assets/${assetId}`);
 }
 
-export async function updateAssetProfileAction(formData: FormData) {
+export async function updateAssetProfileAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_WRITE);
   const parsed = updateAssetSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
   const before = await db.asset.findFirst({
-    where: { id: parsed.data.assetId, organizationId: session.organizationId ?? undefined },
+    where: { id: parsed.data.assetId, organizationId: requireOrganizationId(session) },
   });
   if (!before) throw new Error("Asset not found.");
 
@@ -315,7 +326,7 @@ export async function updateAssetProfileAction(formData: FormData) {
   };
 
   await db.asset.updateMany({
-    where: { id: parsed.data.assetId, organizationId: session.organizationId ?? undefined },
+    where: { id: parsed.data.assetId, organizationId: requireOrganizationId(session) },
     data: {
       ...after,
       warrantyExpiryDate: parsed.data.warrantyExpiryDate ? new Date(parsed.data.warrantyExpiryDate) : null,
@@ -379,14 +390,14 @@ export async function updateAssetProfileAction(formData: FormData) {
   revalidatePath("/assets");
 }
 
-export async function updateAssetDepreciationAction(formData: FormData) {
+export async function updateAssetDepreciationAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_WRITE);
   const parsed = updateAssetDepreciationSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
   const before = await db.asset.findFirst({
-    where: { id: parsed.data.assetId, organizationId: session.organizationId ?? undefined },
+    where: { id: parsed.data.assetId, organizationId: requireOrganizationId(session) },
     select: {
       depreciationUsefulLifeYears: true,
       depreciationSalvageValue: true,
@@ -406,7 +417,7 @@ export async function updateAssetDepreciationAction(formData: FormData) {
   };
 
   await db.asset.updateMany({
-    where: { id: parsed.data.assetId, organizationId: session.organizationId ?? undefined },
+    where: { id: parsed.data.assetId, organizationId: requireOrganizationId(session) },
     data: after,
   });
 
@@ -440,14 +451,14 @@ export async function updateAssetDepreciationAction(formData: FormData) {
   revalidatePath("/assets");
 }
 
-export async function updateAssetStatusAction(formData: FormData) {
+export async function updateAssetStatusAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_WRITE);
   const parsed = updateAssetStatusSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
   const asset = await db.asset.findFirst({
-    where: { id: parsed.data.assetId, organizationId: session.organizationId ?? undefined },
+    where: { id: parsed.data.assetId, organizationId: requireOrganizationId(session) },
   });
   if (!asset) throw new Error("Asset not found.");
 
@@ -486,18 +497,18 @@ export async function updateAssetStatusAction(formData: FormData) {
   revalidatePath(`/assets/${parsed.data.assetId}`);
 }
 
-export async function disposeAssetAction(formData: FormData) {
+export async function disposeAssetAction(formData: FormData): Promise<void | ActionResult> {
   return recordAssetDisposalAction(formData);
 }
 
-export async function recordAssetDisposalAction(formData: FormData) {
+export async function recordAssetDisposalAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_WRITE);
   const parsed = recordDisposalSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
   const asset = await db.asset.findFirst({
-    where: { id: parsed.data.assetId, organizationId: session.organizationId ?? undefined },
+    where: { id: parsed.data.assetId, organizationId: requireOrganizationId(session) },
     include: { category: true },
   });
   if (!asset) throw new Error("Asset not found.");
@@ -512,7 +523,7 @@ export async function recordAssetDisposalAction(formData: FormData) {
 
   const policy = await db.depreciationPolicy.findFirst({
     where: {
-      organizationId: session.organizationId ?? undefined,
+      organizationId: requireOrganizationId(session),
       categoryId: asset.categoryId,
     },
   });
@@ -545,7 +556,7 @@ export async function recordAssetDisposalAction(formData: FormData) {
   await db.assetDisposalRecord.create({
     data: {
       assetId: asset.id,
-      organizationId: session.organizationId ?? "",
+      organizationId: requireOrganizationId(session),
       method: parsed.data.method,
       disposalDate: new Date(parsed.data.disposalDate),
       reason: parsed.data.reason,
@@ -614,18 +625,21 @@ export async function recordAssetDisposalAction(formData: FormData) {
   revalidatePath("/reports");
 }
 
-export async function recommendDisposalAction(formData: FormData) {
+export async function recommendDisposalAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_WRITE);
-  const assetId = String(formData.get("assetId") ?? "");
-  const reason = String(formData.get("reason") ?? "").trim();
-  const recommendedAction = String(formData.get("recommendedAction") ?? "").trim();
-  const condition = String(formData.get("condition") ?? "");
-  if (!assetId || reason.length < 3 || recommendedAction.length < 2) throw new Error("Reason and recommended action are required.");
-  if (!Object.values(ASSET_CONDITION).includes(condition as never)) throw new Error("Condition is required.");
+  const parsed = recommendDisposalSchema.safeParse(Object.fromEntries(formData.entries()));
+  if (!parsed.success) return failValidation(parsed.error);
+  const assetId = parsed.data.assetId;
+  const reason = parsed.data.reason;
+  const recommendedAction = parsed.data.recommendedAction;
+  const condition = parsed.data.condition;
+  if (!Object.values(ASSET_CONDITION).includes(condition as never)) {
+    return { ok: false, fieldErrors: { condition: "Condition is required." } };
+  }
 
   const asset = await db.asset.findFirst({
-    where: { id: assetId, organizationId: session.organizationId ?? undefined },
+    where: { id: assetId, organizationId: requireOrganizationId(session) },
     select: { id: true, status: true },
   });
   if (!asset) throw new Error("Asset not found.");
@@ -649,14 +663,14 @@ export async function recommendDisposalAction(formData: FormData) {
   revalidatePath("/assets");
 }
 
-export async function decideDisposalRecommendationAction(formData: FormData) {
+export async function decideDisposalRecommendationAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_APPROVE);
   const assetId = String(formData.get("assetId") ?? "");
   const decision = String(formData.get("decision") ?? "");
   if (decision !== "APPROVED" && decision !== "REJECTED") throw new Error("Choose approve or reject.");
   const recommendation = await db.disposalRecommendation.findFirst({
-    where: { assetId, asset: { organizationId: session.organizationId ?? undefined }, approvalStatus: "PENDING" },
+    where: { assetId, asset: { organizationId: requireOrganizationId(session) }, approvalStatus: "PENDING" },
     orderBy: { recommendedAt: "desc" },
   });
   if (!recommendation) throw new Error("There is no pending disposal recommendation.");
@@ -675,12 +689,12 @@ export async function decideDisposalRecommendationAction(formData: FormData) {
   revalidatePath("/assets");
 }
 
-export async function deleteAssetPhotoAction(formData: FormData) {
+export async function deleteAssetPhotoAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_WRITE);
   const photoId = String(formData.get("photoId") ?? "");
   const photo = await db.assetPhoto.findFirst({
-    where: { id: photoId, asset: { organizationId: session.organizationId ?? undefined } },
+    where: { id: photoId, asset: { organizationId: requireOrganizationId(session) } },
   });
   if (!photo) throw new Error("Photo not found.");
 
@@ -693,12 +707,12 @@ export async function deleteAssetPhotoAction(formData: FormData) {
   revalidatePath(`/assets/${photo.assetId}`);
 }
 
-export async function deleteAssetDocumentAction(formData: FormData) {
+export async function deleteAssetDocumentAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.DOCUMENT_WRITE);
   const documentId = String(formData.get("documentId") ?? "");
   const doc = await db.assetDocument.findFirst({
-    where: { id: documentId, asset: { organizationId: session.organizationId ?? undefined } },
+    where: { id: documentId, asset: { organizationId: requireOrganizationId(session) } },
   });
   if (!doc) throw new Error("Document not found.");
 
@@ -711,12 +725,12 @@ export async function deleteAssetDocumentAction(formData: FormData) {
   revalidatePath(`/assets/${doc.assetId}`);
 }
 
-export async function deleteMaintenanceRecordAction(formData: FormData) {
+export async function deleteMaintenanceRecordAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_WRITE);
   const recordId = String(formData.get("recordId") ?? "");
   const record = await db.maintenanceRecord.findFirst({
-    where: { id: recordId, asset: { organizationId: session.organizationId ?? undefined } },
+    where: { id: recordId, asset: { organizationId: requireOrganizationId(session) } },
   });
   if (!record) throw new Error("Record not found.");
 
@@ -724,14 +738,14 @@ export async function deleteMaintenanceRecordAction(formData: FormData) {
   revalidatePath(`/assets/${record.assetId}`);
 }
 
-export async function completeAssetOnboardingAction(formData: FormData) {
+export async function completeAssetOnboardingAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_WRITE);
   const parsed = completeAssetOnboardingSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(formatZodError(parsed.error));
+  if (!parsed.success) return failValidation(parsed.error);
 
   const asset = await db.asset.findFirst({
-    where: { id: parsed.data.assetId, organizationId: session.organizationId ?? undefined },
+    where: { id: parsed.data.assetId, organizationId: requireOrganizationId(session) },
   });
   if (!asset) throw new Error("Asset not found.");
   if (asset.status !== ASSET_STATUS.PENDING_ONBOARDING && !asset.ain.startsWith("PEND-")) {

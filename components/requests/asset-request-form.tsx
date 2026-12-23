@@ -10,6 +10,8 @@ import { ReferenceSelect, type ReferenceOption } from "@/components/shared/refer
 import { AssetNameLookup } from "@/components/requests/asset-name-lookup";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { PendingForm } from "@/components/shared/pending-form";
+import { FormLegend, RequiredMark } from "@/components/shared/form-legend";
+import { FieldError } from "@/components/shared/field-error";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -61,9 +63,13 @@ export function AssetRequestForm({
             setAssetName("");
           }}
           successMessage="Asset request submitted."
+          schemaName="createAssetRequest"
           className="flex min-h-0 min-w-0 flex-1 flex-col"
         >
           <DialogBody className="grid min-w-0 gap-3 pb-2 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <FormLegend />
+            </div>
             <div className="min-w-0 sm:col-span-2">
               <ReferenceSelect
                 name="categoryId"
@@ -98,7 +104,10 @@ export function AssetRequestForm({
               required
             />
             <div className="min-w-0 space-y-1 sm:col-span-2">
-              <Label htmlFor="reason">Reason</Label>
+              <Label htmlFor="reason">
+                Reason
+                <RequiredMark />
+              </Label>
               <Textarea
                 id="reason"
                 name="reason"
@@ -107,6 +116,7 @@ export function AssetRequestForm({
                 maxLength={1000}
                 placeholder="Why do you need this asset?"
               />
+              <FieldError name="reason" />
             </div>
             <div className="min-w-0 space-y-1 sm:col-span-2">
               <Label htmlFor="notes">Notes</Label>

@@ -75,7 +75,9 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
     session.organizationId
       ? getRecentAssetsForPicker({ organizationId: session.organizationId })
       : Promise.resolve([]),
-    assetFilter ? getAssetPickerOptionById(assetFilter) : Promise.resolve(null),
+    assetFilter && session.organizationId
+      ? getAssetPickerOptionById(assetFilter, session.organizationId)
+      : Promise.resolve(null),
     getReferenceDataForSession(session),
     db.assetDocument.count({ where: { asset: assetScope } }),
   ]);

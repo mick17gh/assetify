@@ -133,6 +133,7 @@ export function AssetDetailsActions({
             <DialogDescription>Add a maintenance work order from asset details.</DialogDescription>
           </DialogHeader>
           <PendingForm
+            schemaName="workOrder"
             action={async (formData) => {
               if (!navigator.onLine) {
                 enqueueOfflineOperation({
@@ -200,6 +201,7 @@ export function AssetDetailsActions({
                 </DialogHeader>
                 <PendingForm
                   action={completeAssetOnboardingAction}
+                  schemaName="completeOnboarding"
                   successMessage="Onboarding completed."
                   onSuccess={() => {
                     setOnboardOpen(false);
@@ -325,6 +327,7 @@ export function AssetDetailsActions({
               </DialogHeader>
               <PendingForm
                 action={updateAssetDepreciationAction}
+                schemaName="updateAssetDepreciation"
                 successMessage="Depreciation overrides saved."
                 onSuccess={() => {
                   setDepreciationOpen(false);
@@ -377,6 +380,7 @@ export function AssetDetailsActions({
               </DialogHeader>
               <PendingForm
                 action={updateAssetStatusAction}
+                schemaName="updateAssetStatus"
                 successMessage="Status updated."
                 onSuccess={() => {
                   setStatusOpen(false);
@@ -491,6 +495,7 @@ export function AssetDetailsActions({
               </DialogHeader>
               <PendingForm
                 action={recommendDisposalAction}
+                schemaName="recommendDisposal"
                 successMessage="Recommendation saved."
                 onSuccess={() => {
                   setRecommendOpen(false);
@@ -539,6 +544,7 @@ export function AssetDetailsActions({
               </DialogHeader>
               <PendingForm
                 action={reportExceptionAction}
+                schemaName="reportException"
                 successMessage="Exception reported."
                 onSuccess={() => {
                   setReportOpen(false);

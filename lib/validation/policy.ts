@@ -29,10 +29,12 @@ export const updateOrganizationSchema = z.object({
   contactEmail: z.string().email().optional().or(z.literal("")),
   contactPhone: z.string().max(40).optional(),
   address: z.string().max(255).optional(),
-  isActive: z.enum(["true", "false"]).optional(),
   maintenanceCostThresholdPercent: z.coerce.number().int().min(1).max(500),
 });
 
 export const featureSettingsSchema = z.object({
-  qrLocationScanning: z.coerce.boolean(),
+  qrLocationScanning: z
+    .union([z.boolean(), z.literal("true"), z.literal("false"), z.literal("on"), z.literal("")])
+    .optional()
+    .transform((value) => value === true || value === "true" || value === "on"),
 });

@@ -10,6 +10,9 @@ datasource db {
 }
 
 enum UserRole {
+  SUPER_ADMIN
+  PLATFORM_ADMIN
+  PLATFORM_STAFF
   ADMIN
   MANAGER
   STAFF
@@ -245,12 +248,15 @@ model User {
   isActive      Boolean   @default(true)
   branchId      String?
   organizationId String?
+  serviceProviderId String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   sessions      Session[]
   accounts      Account[]
   branch        Branch?    @relation(fields: [branchId], references: [id], onDelete: SetNull)
   organization  Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  serviceProvider ServiceProvider? @relation(fields: [serviceProviderId], references: [id], onDelete: SetNull)
+  orgAssignments ServiceProviderOrgAssignment[]
   assignedAssets Asset[]   @relation("AssetCustodian")
   movementLogs  AssetMovement[] @relation("MovedByUser")
   notifications NotificationLog[]
@@ -275,19 +281,21 @@ model User {
   @@unique([email])
   @@index([branchId])
   @@index([organizationId])
+  @@index([serviceProviderId])
   @@map("user")
 }
 
 model Session {
-  id        String   @id
-  expiresAt DateTime
-  token     String
-  createdAt DateTime
-  updatedAt DateTime
-  ipAddress String?
-  userAgent String?
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                    String   @id
+  expiresAt             DateTime
+  token                 String
+  createdAt             DateTime
+  updatedAt             DateTime
+  ipAddress             String?
+  userAgent             String?
+  userId                String
+  activeOrganizationId  String?
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([token])
   @@map("session")
@@ -325,9 +333,41 @@ model Verification {
   @@index([identifier])
 }
 
+model PlatformSetting {
+  id        String   @id @default("global")
+  settings  Json?
+  updatedAt DateTime @updatedAt
+}
+
+model ServiceProvider {
+  id                 String         @id @default(cuid())
+  name               String
+  primaryContactName String?
+  contactEmail       String?
+  contactPhone       String?
+  isActive           Boolean        @default(true)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  users              User[]
+  organizations      Organization[]
+  @@unique([name])
+}
+
+model ServiceProviderOrgAssignment {
+  id             String       @id @default(cuid())
+  userId         String
+  organizationId String
+  createdAt      DateTime     @default(now())
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  @@unique([userId, organizationId])
+  @@index([organizationId])
+}
+
 model Organization {
   id                              String                 @id @default(cuid())
   name                            String
+  serviceProviderId               String
   organizationType                OrganizationType?
   industry                        String?
   primaryContactName              String?
@@ -339,6 +379,7 @@ model Organization {
   maintenanceCostThresholdPercent Int                    @default(50)
   createdAt                       DateTime               @default(now())
   updatedAt                       DateTime               @updatedAt
+  serviceProvider                 ServiceProvider        @relation(fields: [serviceProviderId], references: [id], onDelete: Restrict)
   regions                         Region[]
   branches                        Branch[]
   users                           User[]
@@ -351,7 +392,12 @@ model Organization {
   exceptions                      AssetException[]
   healthAssessments               HealthAssessment[]
   depreciationRuns                DepreciationRun[]
-  @@unique([name])
+  categories                      Category[]
+  vendors                         Vendor[]
+  staffProfiles                   StaffProfile[]
+  staffAssignments                ServiceProviderOrgAssignment[]
+  @@unique([serviceProviderId, name])
+  @@index([serviceProviderId])
 }
 
 model Region {
@@ -424,38 +470,48 @@ model Shelf {
 
 model Category {
   id                    String              @id @default(cuid())
+  organizationId        String
   name                  String
   replacementYears      Int
   disposalGraceMonths   Int                @default(6)
   createdAt             DateTime           @default(now())
   updatedAt             DateTime           @updatedAt
+  organization          Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   assets                Asset[]
   replacementPolicies   ReplacementPolicy[]
   depreciationPolicies  DepreciationPolicy[]
   assetRequests         AssetRequest[]
-  @@unique([name])
+  @@unique([organizationId, name])
+  @@index([organizationId])
 }
 
 model Vendor {
-  id        String   @id @default(cuid())
-  name      String
-  email     String?
-  phone     String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  assets    Asset[]
-  @@unique([name])
+  id             String       @id @default(cuid())
+  organizationId String
+  name           String
+  email          String?
+  phone          String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  assets         Asset[]
+  @@unique([organizationId, name])
+  @@index([organizationId])
 }
 
 model StaffProfile {
-  id           String   @id @default(cuid())
-  userId       String   @unique
-  employeeCode String   @unique
-  title        String?
-  department   String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id             String       @id @default(cuid())
+  userId         String       @unique
+  organizationId String
+  employeeCode   String
+  title          String?
+  department     String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  @@unique([organizationId, employeeCode])
+  @@index([organizationId])
 }
 
 model Asset {
@@ -521,12 +577,11 @@ model Asset {
   campaignSnapshots      CampaignScopeSnapshot[]
   acknowledgements       AssignmentAcknowledgement[]
   depreciationRunLines   DepreciationRunLine[]
-  @@unique([ain])
-  @@unique([serialNumber])
+  @@unique([organizationId, ain])
+  @@unique([organizationId, serialNumber])
   @@index([branchId, status, updatedAt])
   @@index([custodianId])
   @@index([categoryId, purchaseDate])
-  @@index([organizationId, ain])
   @@index([ownershipType])
   @@index([organizationId, status])
 }

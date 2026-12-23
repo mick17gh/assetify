@@ -15,6 +15,7 @@ import { isQrLocationScanningEnabled } from "@/lib/organization-settings";
 import { PrintLocationTagButton } from "@/components/settings/print-location-tag-button";
 import { ReferenceSelect, type ReferenceOption } from "@/components/shared/reference-selects";
 import { createBranchAction, deleteBranchAction, updateBranchAction } from "../actions";
+import { requireOrganizationId } from "@/lib/scoping";
 
 async function BranchesContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const session = await getRequiredSession();
@@ -25,7 +26,7 @@ async function BranchesContent({ searchParams }: { searchParams: Promise<SearchP
   });
 
   const where: Prisma.BranchWhereInput = {
-    organizationId: session.organizationId ?? undefined,
+    organizationId: requireOrganizationId(session),
     ...(q ? { name: { contains: q, mode: "insensitive" } } : {}),
   };
 
@@ -40,7 +41,7 @@ async function BranchesContent({ searchParams }: { searchParams: Promise<SearchP
     }),
     db.branch.count({ where }),
     db.region.findMany({
-      where: { organizationId: session.organizationId ?? undefined },
+      where: { organizationId: requireOrganizationId(session) },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
@@ -80,6 +81,7 @@ async function BranchesContent({ searchParams }: { searchParams: Promise<SearchP
                     recordId={branch.id}
                     editTitle="Edit branch"
                     updateAction={updateBranchAction}
+                    schemaName="updateBranch"
                     deleteAction={deleteBranchAction}
                     editFields={
                       <>
@@ -103,7 +105,7 @@ async function BranchesContent({ searchParams }: { searchParams: Promise<SearchP
 export default async function BranchesSettingsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const session = await getRequiredSession();
   const regions = await db.region.findMany({
-    where: { organizationId: session.organizationId ?? undefined },
+    where: { organizationId: requireOrganizationId(session) },
     orderBy: { name: "asc" },
     select: { id: true, name: true },
   });
@@ -115,7 +117,7 @@ export default async function BranchesSettingsPage({ searchParams }: { searchPar
         title="Branches"
         description="Create and manage branches for asset scoping."
         action={
-          <SetupCreateModal title="Create branch" triggerLabel="Add Branch" action={createBranchAction}>
+          <SetupCreateModal title="Create branch" triggerLabel="Add Branch" action={createBranchAction} schemaName="createBranch">
             <SetupTextField name="name" label="Name" required />
             <ReferenceSelect name="regionId" label="Region" options={regionOptions} required />
             <SetupTextField name="code" label="Code" required placeholder="HQ-ACCRA" />

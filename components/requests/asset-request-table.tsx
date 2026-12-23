@@ -85,6 +85,7 @@ function RequestRowActions({
           </DialogHeader>
           <PendingForm
             action={reviewAssetRequestAction}
+            schemaName="reviewAssetRequest"
             onSuccess={() => setReviewOpen(false)}
             successMessage={decision === "APPROVED" ? "Request approved." : "Request rejected."}
             className="space-y-3"
@@ -126,6 +127,7 @@ function RequestRowActions({
           </DialogHeader>
           <PendingForm
             action={fulfillAssetRequestAction}
+            schemaName="fulfillAssetRequest"
             onSuccess={() => setFulfillOpen(false)}
             successMessage="Asset registered and request fulfilled."
             className="space-y-3"

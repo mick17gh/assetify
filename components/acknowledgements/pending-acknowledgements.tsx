@@ -82,6 +82,7 @@ export function PendingAcknowledgements({ rows }: { rows: PendingRow[] }) {
           {active ? (
             <PendingForm
               action={acceptAssignmentAcknowledgementAction}
+              schemaName="acceptAcknowledgement"
               successMessage="Custody accepted."
               onSuccess={() => setActiveId(null)}
               className="flex min-h-0 flex-1 flex-col"

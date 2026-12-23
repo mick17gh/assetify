@@ -10,6 +10,7 @@ import { SetupTextField } from "@/components/settings/setup-create-modal";
 import { MOVEMENT_TYPE } from "@/constants";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { PendingForm } from "@/components/shared/pending-form";
+import { FormLegend } from "@/components/shared/form-legend";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -76,9 +77,11 @@ export function LocationTracker({
           action={createAssetMovementAction}
           onSuccess={() => setOpen(false)}
           successMessage="Movement recorded."
+          schemaName="createMovement"
           className="flex min-h-0 flex-1 flex-col"
         >
           <DialogBody className="space-y-3 pb-2">
+            <FormLegend />
             <AssetLookupSelect name="assetId" seed={assetSeed} required />
             <EnumSelect
               name="movementType"

@@ -451,9 +451,15 @@ export function ImportAssetsModal({
                 Download CSV template
               </a>
             </Button>
+            <p className="text-xs text-navy-900/60">* Required</p>
+            <label className="text-sm font-medium text-navy-950">
+              CSV file <span className="text-rose-600">*</span>
+            </label>
             <Input
               type="file"
               accept=".csv,text/csv"
+              required
+              aria-required
               disabled={parsing}
               onChange={(event) => {
                 const selected = event.target.files?.[0] ?? null;

@@ -1,5 +1,7 @@
 "use server";
 
+import { failValidation, type ActionResult } from "@/lib/action-result";
+
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { APP_ROUTES, ERROR_MESSAGES, PERMISSION_KEYS } from "@/constants";
@@ -17,24 +19,25 @@ import {
 import { ensureHighMaintenanceFlag } from "@/lib/maintenance-service";
 import { uploadAssetFileToSpaces } from "@/lib/storage/spaces";
 import { DOCUMENT_TYPE } from "@/constants";
+import { requireOrganizationId } from "@/lib/scoping";
 
-async function assertAssetScope(assetId: string, organizationId: string | null) {
+async function assertAssetScope(assetId: string, organizationId: string) {
   const asset = await db.asset.findFirst({
-    where: { id: assetId, organizationId: organizationId ?? undefined },
+    where: { id: assetId, organizationId },
     select: { id: true, branchId: true },
   });
   if (!asset) throw new Error("Asset not found.");
   return asset;
 }
 
-export async function createMaintenanceAction(formData: FormData) {
+export async function createMaintenanceAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_WRITE);
 
   const parsed = createMaintenanceSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
-  const asset = await assertAssetScope(parsed.data.assetId, session.organizationId);
+  const asset = await assertAssetScope(parsed.data.assetId, requireOrganizationId(session));
 
   await db.maintenanceRecord.create({
     data: {
@@ -88,20 +91,20 @@ export async function createMaintenanceAction(formData: FormData) {
   revalidatePath(`/assets/${parsed.data.assetId}`);
 }
 
-export async function updateMaintenanceAction(formData: FormData) {
+export async function updateMaintenanceAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_WRITE);
 
   const parsed = updateMaintenanceSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
   const record = await db.maintenanceRecord.findFirst({
-    where: { id: parsed.data.id, asset: { organizationId: session.organizationId ?? undefined } },
+    where: { id: parsed.data.id, asset: { organizationId: requireOrganizationId(session) } },
     include: { asset: { select: { branchId: true } } },
   });
   if (!record) throw new Error("Maintenance record not found.");
 
-  await assertAssetScope(parsed.data.assetId, session.organizationId);
+  await assertAssetScope(parsed.data.assetId, requireOrganizationId(session));
 
   await db.maintenanceRecord.update({
     where: { id: parsed.data.id },
@@ -171,15 +174,15 @@ export async function updateMaintenanceAction(formData: FormData) {
   revalidatePath(`/assets/${parsed.data.assetId}`);
 }
 
-export async function deleteMaintenanceAction(formData: FormData) {
+export async function deleteMaintenanceAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_WRITE);
 
   const parsed = deleteMaintenanceSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
   const record = await db.maintenanceRecord.findFirst({
-    where: { id: parsed.data.id, asset: { organizationId: session.organizationId ?? undefined } },
+    where: { id: parsed.data.id, asset: { organizationId: requireOrganizationId(session) } },
     include: { asset: { select: { id: true, branchId: true } } },
   });
   if (!record) throw new Error("Maintenance record not found.");
@@ -201,14 +204,14 @@ export async function deleteMaintenanceAction(formData: FormData) {
   revalidatePath(`/assets/${record.asset.id}`);
 }
 
-export async function createConditionFlagAction(formData: FormData) {
+export async function createConditionFlagAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_WRITE);
 
   const parsed = createConditionFlagSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
-  const asset = await assertAssetScope(parsed.data.assetId, session.organizationId);
+  const asset = await assertAssetScope(parsed.data.assetId, requireOrganizationId(session));
 
   await db.conditionFlag.create({
     data: {
@@ -232,15 +235,15 @@ export async function createConditionFlagAction(formData: FormData) {
   revalidatePath(`/assets/${parsed.data.assetId}`);
 }
 
-export async function resolveConditionFlagAction(formData: FormData) {
+export async function resolveConditionFlagAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_WRITE);
 
   const parsed = resolveConditionFlagSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(ERROR_MESSAGES.INVALID_INPUT);
+  if (!parsed.success) return failValidation(parsed.error);
 
   const flag = await db.conditionFlag.findFirst({
-    where: { id: parsed.data.id, asset: { organizationId: session.organizationId ?? undefined } },
+    where: { id: parsed.data.id, asset: { organizationId: requireOrganizationId(session) } },
     include: { asset: { select: { id: true, branchId: true } } },
   });
   if (!flag) throw new Error("Condition flag not found.");
@@ -263,7 +266,7 @@ export async function resolveConditionFlagAction(formData: FormData) {
   revalidatePath(`/assets/${flag.asset.id}`);
 }
 
-export async function uploadMaintenanceDocumentAction(formData: FormData) {
+export async function uploadMaintenanceDocumentAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.DOCUMENT_WRITE);
 
@@ -273,7 +276,7 @@ export async function uploadMaintenanceDocumentAction(formData: FormData) {
   if (!(file instanceof File) || file.size === 0) throw new Error("Please choose an invoice file to upload.");
 
   const record = await db.maintenanceRecord.findFirst({
-    where: { id: recordId, asset: { organizationId: session.organizationId ?? undefined } },
+    where: { id: recordId, asset: { organizationId: requireOrganizationId(session) } },
     include: { asset: { select: { id: true, branchId: true } } },
   });
   if (!record) throw new Error("Maintenance record not found.");

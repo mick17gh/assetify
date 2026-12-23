@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { getAssetPickerOptionById, getRecentAssetsForPicker } from "@/lib/assets/picker-search";
 import { db } from "@/lib/db";
 import { getRequiredSession } from "@/lib/session";
-import { getAssetScopeWhere } from "@/lib/scoping";
+import { getAssetScopeWhere, requireOrganizationId } from "@/lib/scoping";
 import { getOptionalQuery, SearchParams } from "@/lib/filters/query";
 import { resolvePagePaginationFromParams } from "@/lib/pagination/page";
 import { TableToolbar } from "@/components/shared/table-toolbar";
@@ -65,27 +65,27 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
       session.organizationId
         ? getRecentAssetsForPicker({ organizationId: session.organizationId })
         : Promise.resolve([]),
-      assetId ? getAssetPickerOptionById(assetId) : Promise.resolve(null),
+      assetId && session.organizationId ? getAssetPickerOptionById(assetId, session.organizationId) : Promise.resolve(null),
       session.organizationId
         ? getRecentUsersForPicker({ organizationId: session.organizationId, branchId: session.branchId })
         : Promise.resolve([]),
       db.branch.findMany({
-        where: { organizationId: session.organizationId ?? undefined },
+        where: { organizationId: requireOrganizationId(session) },
         orderBy: { name: "asc" },
         select: { id: true, name: true, code: true },
       }),
       db.department.findMany({
-        where: { branch: { organizationId: session.organizationId ?? undefined } },
+        where: { branch: { organizationId: requireOrganizationId(session) } },
         orderBy: { name: "asc" },
         select: { id: true, name: true, branchId: true },
       }),
       db.room.findMany({
-        where: { branch: { organizationId: session.organizationId ?? undefined } },
+        where: { branch: { organizationId: requireOrganizationId(session) } },
         orderBy: { name: "asc" },
         select: { id: true, name: true, branchId: true },
       }),
       db.shelf.findMany({
-        where: { room: { branch: { organizationId: session.organizationId ?? undefined } } },
+        where: { room: { branch: { organizationId: requireOrganizationId(session) } } },
         orderBy: { name: "asc" },
         select: { id: true, name: true, roomId: true },
       }),

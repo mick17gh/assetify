@@ -9,6 +9,8 @@ import { REMINDER_TYPE } from "@/constants";
 import { getRequiredSession } from "@/lib/session";
 import { getOrganizationSettings } from "@/lib/organization-settings";
 import { updateReminderSettingsAction } from "../actions";
+import { PendingForm } from "@/components/shared/pending-form";
+import { FormLegend } from "@/components/shared/form-legend";
 
 async function RemindersForm() {
   const session = await getRequiredSession();
@@ -18,7 +20,8 @@ async function RemindersForm() {
   return (
     <Card className="border-navy-200 shadow-sm">
       <CardContent className="pt-6">
-        <form action={updateReminderSettingsAction} className="max-w-md space-y-3">
+        <PendingForm action={updateReminderSettingsAction} schemaName="reminderSettings" successMessage="Reminder settings saved." className="max-w-md space-y-3">
+          <FormLegend />
           <EnumSelect
             name="reminderType"
             label="Reminder type"
@@ -29,7 +32,7 @@ async function RemindersForm() {
           />
           <SetupTextField name="daysBefore" label="Days before event" type="number" required defaultValue={String(warrantyDays)} />
           <SubmitButton idleLabel="Save reminder settings" pendingLabel="Saving..." className="h-10 w-full cursor-pointer sm:h-9 sm:w-auto" />
-        </form>
+        </PendingForm>
       </CardContent>
     </Card>
   );

@@ -18,6 +18,7 @@ import {
   deleteDepreciationPolicyAction,
   updateDepreciationPolicyAction,
 } from "../actions";
+import { requireOrganizationId } from "@/lib/scoping";
 
 async function DepreciationContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const session = await getRequiredSession();
@@ -28,12 +29,16 @@ async function DepreciationContent({ searchParams }: { searchParams: Promise<Sea
   });
 
   const where = {
-    organizationId: session.organizationId ?? undefined,
+    organizationId: requireOrganizationId(session),
     ...(q ? { category: { name: { contains: q, mode: "insensitive" as const } } } : {}),
   };
 
   const [categories, rows, totalCount, recentRuns] = await Promise.all([
-    db.category.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.category.findMany({
+      where: { organizationId: requireOrganizationId(session) },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
     db.depreciationPolicy.findMany({
       where,
       include: { category: true },
@@ -65,7 +70,7 @@ async function DepreciationContent({ searchParams }: { searchParams: Promise<Sea
         }))}
       />
       <div className={`${pageActionGroupClass} mb-4 sm:ml-auto`}>
-        <SetupCreateModal title="Create depreciation policy" triggerLabel="Add Policy" action={createDepreciationPolicyAction}>
+        <SetupCreateModal title="Create depreciation policy" triggerLabel="Add Policy" action={createDepreciationPolicyAction} schemaName="createDepreciationPolicy">
           <ReferenceSelect name="categoryId" label="Category" options={categoryOptions} required />
           <DepreciationMethodFields />
         </SetupCreateModal>
@@ -102,6 +107,7 @@ async function DepreciationContent({ searchParams }: { searchParams: Promise<Sea
                     recordId={row.id}
                     editTitle="Edit depreciation policy"
                     updateAction={updateDepreciationPolicyAction}
+                    schemaName="updateDepreciationPolicy"
                     deleteAction={deleteDepreciationPolicyAction}
                     editFields={
                       <>

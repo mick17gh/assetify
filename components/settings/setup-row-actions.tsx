@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { PendingForm } from "@/components/shared/pending-form";
+import { FormLegend } from "@/components/shared/form-legend";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
   AlertDialog,
@@ -25,12 +26,14 @@ export function SetupRowActions({
   editFields,
   updateAction,
   deleteAction,
+  schemaName,
 }: {
   recordId: string;
   editTitle: string;
   editFields: React.ReactNode;
-  updateAction: (formData: FormData) => Promise<void>;
-  deleteAction: (formData: FormData) => Promise<void>;
+  updateAction: (formData: FormData) => Promise<void | import("@/lib/action-result").ActionResult>;
+  deleteAction: (formData: FormData) => Promise<void | import("@/lib/action-result").ActionResult>;
+  schemaName?: import("@/lib/validation/form-schemas").FormSchemaName;
 }) {
   const [open, setOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -45,12 +48,16 @@ export function SetupRowActions({
           </DialogHeader>
           <PendingForm
             action={updateAction}
+            schemaName={schemaName}
             onSuccess={() => setOpen(false)}
             successMessage="Updated."
             className="flex min-h-0 flex-1 flex-col"
           >
             <input type="hidden" name="id" value={recordId} />
-            <DialogBody className="space-y-3 pb-2">{editFields}</DialogBody>
+            <DialogBody className="space-y-3 pb-2">
+              <FormLegend />
+              {editFields}
+            </DialogBody>
             <DialogFooter>
               <SubmitButton idleLabel="Update" pendingLabel="Updating..." className="w-full cursor-pointer sm:w-auto" />
             </DialogFooter>

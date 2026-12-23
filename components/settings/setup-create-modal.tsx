@@ -15,17 +15,25 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SubmitButton } from "@/components/shared/submit-button";
-import { PendingForm } from "@/components/shared/pending-form";
+import { PendingForm, type FormAction } from "@/components/shared/pending-form";
+import { FieldError } from "@/components/shared/field-error";
+import { FormLegend, RequiredMark } from "@/components/shared/form-legend";
+import type { ZodTypeAny } from "zod";
+import type { FormSchemaName } from "@/lib/validation/form-schemas";
 
 export function SetupCreateModal({
   title,
   triggerLabel,
   action,
+  schema,
+  schemaName,
   children,
 }: {
   title: string;
   triggerLabel: string;
-  action: (formData: FormData) => Promise<void>;
+  action: FormAction;
+  schema?: ZodTypeAny;
+  schemaName?: FormSchemaName;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -44,11 +52,16 @@ export function SetupCreateModal({
         </DialogHeader>
         <PendingForm
           action={action}
+          schema={schema}
+          schemaName={schemaName}
           onSuccess={() => setOpen(false)}
           successMessage="Saved."
           className="flex min-h-0 flex-1 flex-col"
         >
-          <DialogBody className="space-y-3 pb-2">{children}</DialogBody>
+          <DialogBody className="space-y-3 pb-2">
+            <FormLegend />
+            {children}
+          </DialogBody>
           <DialogFooter>
             <SubmitButton idleLabel="Save" pendingLabel="Saving..." className="w-full cursor-pointer sm:w-auto" />
           </DialogFooter>
@@ -81,12 +94,16 @@ export function SetupTextField({
 }) {
   return (
     <div className="min-w-0 space-y-1">
-      <Label htmlFor={name}>{label}</Label>
+      <Label htmlFor={name}>
+        {label}
+        {required ? <RequiredMark /> : null}
+      </Label>
       <Input
         id={name}
         name={name}
         type={type}
         required={required}
+        aria-required={required}
         defaultValue={defaultValue}
         placeholder={placeholder}
         minLength={minLength}
@@ -94,6 +111,7 @@ export function SetupTextField({
         pattern={pattern}
         className="min-w-0"
       />
+      <FieldError name={name} />
     </div>
   );
 }

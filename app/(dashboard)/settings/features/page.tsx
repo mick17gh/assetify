@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { getRequiredSession } from "@/lib/session";
 import { getOrganizationSettings, isQrLocationScanningEnabledFromSettings } from "@/lib/organization-settings";
 import { updateFeatureSettingsAction } from "../actions";
+import { PendingForm } from "@/components/shared/pending-form";
 
 async function FeaturesForm() {
   const session = await getRequiredSession();
@@ -15,7 +16,7 @@ async function FeaturesForm() {
   return (
     <Card className="border-navy-200 shadow-sm">
       <CardContent className="pt-6">
-        <form action={updateFeatureSettingsAction} className="max-w-lg space-y-4">
+        <PendingForm action={updateFeatureSettingsAction} schemaName="featureSettings" successMessage="Feature settings saved." className="max-w-lg space-y-4">
           <div className="rounded-lg border border-navy-100 bg-navy-50/40 p-4">
             <div className="flex items-center justify-between gap-3">
               <div>
@@ -37,7 +38,7 @@ async function FeaturesForm() {
             </div>
           </div>
           <SubmitButton idleLabel="Save feature settings" pendingLabel="Saving..." className="h-10 w-full cursor-pointer sm:h-9 sm:w-auto" />
-        </form>
+        </PendingForm>
       </CardContent>
     </Card>
   );

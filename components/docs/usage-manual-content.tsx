@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 const sections = [
   { id: "introduction", label: "Introduction" },
   { id: "sign-in-roles", label: "Sign in & roles" },
+  { id: "organizations", label: "Organizations & operators" },
   { id: "dashboard", label: "Dashboard" },
   { id: "assets", label: "Assets" },
   { id: "acknowledgements", label: "Custody acknowledgements" },
@@ -71,7 +72,7 @@ export function UsageManualContent() {
         <p>Your organization is structured as:</p>
         <ul className="list-disc space-y-1 pl-5">
           <li>
-            <strong>Organization</strong> — your company (one tenant). Profile includes type, industry, contact, and active status
+            <strong>Organization</strong> — your company (one tenant). Profile includes type, industry, and contact details. Only operators can suspend or activate an organization.
           </li>
           <li>
             <strong>Regions</strong> — groups of branches
@@ -102,8 +103,26 @@ export function UsageManualContent() {
         </p>
         <ul className="list-disc space-y-1 pl-5">
           <li>
-            <strong>Admin</strong> — full access across all branches: assets, campaigns, exceptions, requests,
-            maintenance, reports, settings, and user management
+            <strong>Super Admin</strong> — Vortex operators. Sign in with the Super Admin account. Enroll service
+            providers and their Platform Admins, manage platform operators, global audit, global feature defaults,
+            and delete organizations. Can switch into any client organization, including after a provider is
+            suspended, for support.
+          </li>
+          <li>
+            <strong>Platform Admin</strong> — Service provider operators. Enroll and suspend only the client
+            organizations owned by their provider, create Platform Staff, assign those staff to one or more
+            organizations, switch into provider organizations, and open Provider reports. Cannot manage platform
+            operators, see another provider&apos;s organizations, or hard-delete an organization.
+          </li>
+          <li>
+            <strong>Platform Staff</strong> — Service provider staff. See only the client organizations assigned to
+            them, switch into those organizations, and work with organization-wide operational access inside an
+            assigned org. Can open Provider reports for assigned organizations. Cannot enroll or suspend
+            organizations, create staff, assign orgs, or open Platform.
+          </li>
+          <li>
+            <strong>Admin</strong> — full access across all branches of their own organization: assets, campaigns,
+            exceptions, requests, maintenance, reports, settings, and user management. Cannot switch organizations.
           </li>
           <li>
             <strong>Manager</strong> — create and edit assets, documents, locations, and maintenance for their
@@ -124,6 +143,24 @@ export function UsageManualContent() {
         </ul>
         <p>
           Admins see all branches. Managers, Staff, and Finance are normally scoped to their assigned branch.
+        </p>
+      </Section>
+
+      <Section id="organizations" title="Organizations & operators">
+        <p>
+          Super Admins open <strong>Platform</strong> to enroll a service provider, create that provider&apos;s first
+          Platform Admin, add more operators, deactivate or reactivate operators, review global audit, and set
+          default features for new organizations. Suspending a service provider freezes that provider&apos;s Platform
+          Admins, Platform Staff, and tenant users until the provider is reactivated. Suspend, activate, deactivate,
+          reactivate, and delete actions ask for confirmation before they run.
+        </p>
+        <p>
+          Platform Admins open <strong>Organizations</strong> to enroll a client for their own provider, create the
+          first org admin, suspend access, and assign Platform Staff to one or more of that provider&apos;s
+          organizations. The switcher lists only the organizations that operator is allowed to open. After you switch
+          into an organization, the banner shows which tenant you are working in. Tenant users never see a switcher
+          and only see their own organization&apos;s assets, catalogs, users, and reports. Tenant organization
+          settings cannot change status.
         </p>
       </Section>
 
@@ -184,8 +221,11 @@ export function UsageManualContent() {
           <li>Condition: New, Excellent, Good, Fair, Damaged, Poor, Critical, Beyond Economical Repair, Unknown</li>
         </ul>
         <p>
-          New assets default to <strong>Pending Onboarding</strong>. Use <strong>More → Complete onboarding</strong>{" "}
-          to replace any placeholder AIN/serial, capture cost and procurement details, and activate the asset.
+          Required fields are marked with <strong>*</strong>. After <strong>Save Asset</strong>, review the summary
+          and confirm. The AIN cannot be changed after a final save; placeholder AINs can still be replaced during
+          onboarding. New assets default to <strong>Pending Onboarding</strong>. Use{" "}
+          <strong>More → Complete onboarding</strong> to replace any placeholder AIN/serial, capture cost and
+          procurement details, and activate the asset.
         </p>
         <p>
           On the asset detail page you can edit profile and procurement/lease fields, change status, create a work
@@ -425,7 +465,8 @@ export function UsageManualContent() {
           <li>Choose movement type (including department transfer), review, and save</li>
         </ol>
         <p>
-          You can paste a scanned value manually if the camera is unavailable. If the asset belongs to an active
+          You can paste a scanned value manually if the camera is unavailable. Sign in first: QR asset pages only
+          show assets in your current organization. If the asset belongs to an active
           campaign you are assigned to, the scan page also offers <strong>Yes, verified</strong>,{" "}
           <strong>Not found</strong>, and <strong>Exception</strong> (see Verification campaigns). If you lose
           connectivity, queued movements can sync when you are back online (see the sync status under Usage manual
@@ -551,6 +592,13 @@ export function UsageManualContent() {
             (Finance and Admin)
           </li>
         </ul>
+        <p>
+          Operators open <strong>Provider reports</strong> without selecting a client organization. Super Admins can
+          view every provider or one provider. Platform Admins see their provider. Platform Staff see assigned
+          organizations only. The page shows status and condition totals and can export the asset register as CSV,
+          with the organization name on each row. Organization <strong>Reports</strong> stay scoped to the active
+          organization.
+        </p>
       </Section>
 
       <Section id="staff" title="Staff">
@@ -579,7 +627,7 @@ export function UsageManualContent() {
         <p>Admins configure the system under Settings:</p>
         <ul className="list-disc space-y-1 pl-5">
           <li>
-            <strong>Organization</strong> — name, type, industry, primary contact, email, phone, address, active status, and high-maintenance cost threshold (%)
+            <strong>Organization</strong> — name, type, industry, primary contact, email, phone, address, and high-maintenance cost threshold (%). Status is managed by operators, not tenant settings.
           </li>
           <li>
             <strong>Regions</strong> — named groups for branches

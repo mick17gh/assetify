@@ -30,6 +30,9 @@ import { REMINDER_TYPE } from "./status";
 
 export const ENUM_LABELS: Record<string, Record<string, string>> = {
   userRole: {
+    [USER_ROLES.SUPER_ADMIN]: "Super Admin",
+    [USER_ROLES.PLATFORM_ADMIN]: "Platform Admin",
+    [USER_ROLES.PLATFORM_STAFF]: "Platform Staff",
     [USER_ROLES.ADMIN]: "Admin",
     [USER_ROLES.MANAGER]: "Manager",
     [USER_ROLES.STAFF]: "Staff",

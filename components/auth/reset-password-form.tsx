@@ -9,12 +9,16 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FormLegend, RequiredMark } from "@/components/shared/form-legend";
+import { resetPasswordSchema } from "@/lib/validation/auth";
+import { zodFieldErrors } from "@/lib/action-result";
 
 export function ResetPasswordForm({ token }: { token: string }) {
   const router = useRouter();
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   return (
     <Card className="w-full max-w-md border-navy-200">
@@ -24,8 +28,16 @@ export function ResetPasswordForm({ token }: { token: string }) {
       <CardContent>
         <form
           className="space-y-4"
+          noValidate
           onSubmit={async (event) => {
             event.preventDefault();
+            const parsed = resetPasswordSchema.safeParse({ password });
+            if (!parsed.success) {
+              setFieldErrors(zodFieldErrors(parsed.error));
+              setError(null);
+              return;
+            }
+            setFieldErrors({});
             setPending(true);
             setError(null);
             const result = await authClient.resetPassword({
@@ -41,14 +53,21 @@ export function ResetPasswordForm({ token }: { token: string }) {
           }}
         >
           <div className="space-y-2">
-            <Label htmlFor="password">New password</Label>
+            <FormLegend />
+            <Label htmlFor="password">
+              New password
+              <RequiredMark />
+            </Label>
             <Input
               id="password"
               type="password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               required
+              aria-required
+              minLength={8}
             />
+            {fieldErrors.password ? <p className="text-xs text-rose-600">{fieldErrors.password}</p> : null}
           </div>
           {error ? <p className="text-sm text-red-600">{error}</p> : null}
           <Button className="w-full cursor-pointer" disabled={pending || !token} type="submit">

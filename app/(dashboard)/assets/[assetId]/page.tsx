@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { DetailTabsLoading } from "@/components/shared/detail-page-loading";
 import { db } from "@/lib/db";
 import { getRequiredSession } from "@/lib/session";
-import { getAssetScopeWhere } from "@/lib/scoping";
+import { getAssetScopeWhere, requireOrganizationId } from "@/lib/scoping";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,13 +18,14 @@ import { AssetQrPreview } from "@/components/assets/asset-qr-preview";
 import { isQrLocationScanningEnabled } from "@/lib/organization-settings";
 import { calculateAssetValuation } from "@/lib/depreciation-service";
 import { hasPermission } from "@/lib/permissions";
+import { isOrgWideRole } from "@/lib/roles";
 import { APP_ROUTES, ENUM_LABELS, PERMISSION_KEYS, USER_ROLES } from "@/constants";
 import { getReferenceDataForSession } from "@/lib/reference-data";
 
 export default async function AssetDetailsPage({ params }: { params: Promise<{ assetId: string }> }) {
   const [{ assetId }, session] = await Promise.all([params, getRequiredSession()]);
   const canUploadDocuments = hasPermission(session.role, PERMISSION_KEYS.DOCUMENT_WRITE);
-  const canEditCategoryAndCost = session.role === USER_ROLES.ADMIN;
+  const canEditCategoryAndCost = isOrgWideRole(session.role);
   const scope = getAssetScopeWhere(session);
 
   const [asset, qrEnabled, refs] = await Promise.all([
@@ -56,7 +57,7 @@ export default async function AssetDetailsPage({ params }: { params: Promise<{ a
 
   const depreciationPolicy = await db.depreciationPolicy.findFirst({
     where: {
-      organizationId: session.organizationId ?? undefined,
+      organizationId: requireOrganizationId(session),
       categoryId: asset.categoryId,
     },
   });

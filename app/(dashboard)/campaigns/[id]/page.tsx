@@ -20,16 +20,30 @@ import { hasPermission } from "@/lib/permissions";
 import { requireOrganizationId } from "@/lib/scoping";
 import { getRequiredSession } from "@/lib/session";
 import { getRecentUsersForPicker } from "@/lib/users/picker-search";
+import { getOptionalQuery, SearchParams } from "@/lib/filters/query";
+import { resolvePagePaginationFromParams } from "@/lib/pagination/page";
+import { TableToolbar } from "@/components/shared/table-toolbar";
+import { TablePagination } from "@/components/shared/table-pagination";
+import { Prisma } from "@/lib/generated/prisma/client";
 
 function dayValue(date: Date) {
   return date.toISOString().slice(0, 10);
 }
 
-export default async function CampaignDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function CampaignDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<SearchParams>;
+}) {
   const { id } = await params;
   const session = await getRequiredSession();
   const organizationId = requireOrganizationId(session);
   const canWrite = hasPermission(session.role, PERMISSION_KEYS.ASSET_WRITE);
+  const query = await searchParams;
+  const q = getOptionalQuery(query, "q");
+  const { page, pageSize, skip, take } = resolvePagePaginationFromParams(query);
 
   const campaign = await db.verificationCampaign.findFirst({
     where: { id, organizationId },
@@ -42,7 +56,7 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
   });
   if (!campaign) notFound();
 
-  const [stats, branches, departments, categories, officerSeed, regions, branchProgress, scopeAssets, assigned, pendingInvestigation] = await Promise.all([
+  const [stats, branches, departments, categories, officerSeed, regions, branchProgress, scopeAssets, scopeTotal, assigned, pendingInvestigation] = await Promise.all([
     getCampaignStats(campaign.id, organizationId),
     db.branch.findMany({ where: { organizationId }, orderBy: { name: "asc" }, select: { id: true, name: true, regionId: true } }),
     db.department.findMany({
@@ -50,15 +64,45 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
-    db.category.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.category.findMany({
+      where: { organizationId },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
     getRecentUsersForPicker({ organizationId }),
     db.region.findMany({ where: { organizationId }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     progressByBranch(campaign.id, organizationId),
     db.campaignScopeSnapshot.findMany({
-      where: { campaignId: campaign.id },
-      take: 100,
+      where: {
+        campaignId: campaign.id,
+        ...(q
+          ? {
+              OR: [
+                { asset: { ain: { contains: q, mode: "insensitive" } } },
+                { asset: { name: { contains: q, mode: "insensitive" } } },
+                { asset: { branch: { name: { contains: q, mode: "insensitive" } } } },
+              ],
+            }
+          : {}),
+      } satisfies Prisma.CampaignScopeSnapshotWhereInput,
+      skip,
+      take,
       orderBy: { asset: { name: "asc" } },
       select: { assetId: true, asset: { select: { ain: true, name: true, branch: { select: { name: true } } } } },
+    }),
+    db.campaignScopeSnapshot.count({
+      where: {
+        campaignId: campaign.id,
+        ...(q
+          ? {
+              OR: [
+                { asset: { ain: { contains: q, mode: "insensitive" } } },
+                { asset: { name: { contains: q, mode: "insensitive" } } },
+                { asset: { branch: { name: { contains: q, mode: "insensitive" } } } },
+              ],
+            }
+          : {}),
+      },
     }),
     db.campaignAssignment.findFirst({
       where: { campaignId: campaign.id, userId: session.userId },
@@ -178,6 +222,7 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
               <p>Branches: {namesFor(branches, campaign.branchIds)}</p>
               <p>Departments: {namesFor(departments, campaign.departmentIds)}</p>
               <p>Categories: {namesFor(categories, campaign.categoryIds)}</p>
+              <TableToolbar searchPlaceholder="Search AIN, asset, or branch" />
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -189,7 +234,11 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
                 <TableBody>
                   {scopeAssets.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={3}>No assets are frozen yet. Activate the campaign to snapshot them.</TableCell>
+                      <TableCell colSpan={3}>
+                        {q
+                          ? "No matching assets in this campaign snapshot."
+                          : "No assets are frozen yet. Activate the campaign to snapshot them."}
+                      </TableCell>
                     </TableRow>
                   ) : (
                     scopeAssets.map((row) => (
@@ -202,6 +251,7 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
                   )}
                 </TableBody>
               </Table>
+              <TablePagination currentPage={page} totalItems={scopeTotal} pageSize={pageSize} />
             </CardContent>
           </Card>
         </TabsContent>

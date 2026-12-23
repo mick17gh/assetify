@@ -108,7 +108,7 @@ export default async function ReplacementPage({ searchParams }: { searchParams: 
                   <TableCell>{Number(row.estimatedReplacementCost).toLocaleString()}</TableCell>
                   <TableCell className="text-right">
                     {row.state === RECOMMENDATION_STATE.OVERDUE ? (
-                      <PendingForm action={acknowledgeDisposalAction} successMessage="Disposal acknowledged.">
+                      <PendingForm action={acknowledgeDisposalAction} schemaName="acknowledgeDisposal" successMessage="Disposal acknowledged.">
                         <input type="hidden" name="assetId" value={row.assetId} />
                         <SubmitButton
                           idleLabel="Acknowledge disposal"

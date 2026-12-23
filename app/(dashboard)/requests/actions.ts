@@ -1,5 +1,7 @@
 "use server";
 
+import { failValidation, type ActionResult } from "@/lib/action-result";
+
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import {
@@ -14,7 +16,7 @@ import {
 import { assertPermission, canAccessBranch } from "@/lib/permissions";
 import { getRequiredSession } from "@/lib/session";
 import { writeAuditLog } from "@/lib/audit";
-import { parseOptionalCuid, formatZodError } from "@/lib/validation/helpers";
+import { parseOptionalCuid } from "@/lib/validation/helpers";
 import {
   createAssetRequestSchema,
   reviewAssetRequestSchema,
@@ -31,12 +33,12 @@ function orgId(session: Awaited<ReturnType<typeof getRequiredSession>>) {
   return session.organizationId;
 }
 
-export async function createAssetRequestAction(formData: FormData) {
+export async function createAssetRequestAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_REQUEST);
 
   const parsed = createAssetRequestSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(formatZodError(parsed.error));
+  if (!parsed.success) return failValidation(parsed.error);
 
   const branchId = session.branchId;
   if (!branchId) throw new Error("Branch is required to submit a request.");
@@ -108,12 +110,12 @@ export async function createAssetRequestAction(formData: FormData) {
   revalidatePath(APP_ROUTES.ASSET_REQUESTS);
 }
 
-export async function reviewAssetRequestAction(formData: FormData) {
+export async function reviewAssetRequestAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_APPROVE);
 
   const parsed = reviewAssetRequestSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(formatZodError(parsed.error));
+  if (!parsed.success) return failValidation(parsed.error);
 
   const request = await db.assetRequest.findFirst({
     where: {
@@ -232,12 +234,12 @@ export async function reviewAssetRequestAction(formData: FormData) {
   revalidatePath(APP_ROUTES.ASSETS);
 }
 
-export async function fulfillAssetRequestAction(formData: FormData) {
+export async function fulfillAssetRequestAction(formData: FormData): Promise<void | ActionResult> {
   const session = await getRequiredSession();
   assertPermission(session.role, PERMISSION_KEYS.ASSET_WRITE);
 
   const parsed = fulfillAssetRequestSchema.safeParse(Object.fromEntries(formData.entries()));
-  if (!parsed.success) throw new Error(formatZodError(parsed.error));
+  if (!parsed.success) return failValidation(parsed.error);
 
   const request = await db.assetRequest.findFirst({
     where: {

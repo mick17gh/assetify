@@ -168,13 +168,10 @@ export async function loadAssetScanPageData(
   session: AppSession | null,
   options?: { includeMovementForm?: boolean },
 ): Promise<AssetScanPageData | null> {
-  const guestWhere = { id: assetId };
-  const authWhere = session
-    ? { id: assetId, ...getAssetScopeWhere(session) }
-    : guestWhere;
+  if (!session?.organizationId) return null;
 
   const asset = await db.asset.findFirst({
-    where: session ? authWhere : guestWhere,
+    where: { id: assetId, ...getAssetScopeWhere(session) },
     include: {
       branch: true,
       department: true,

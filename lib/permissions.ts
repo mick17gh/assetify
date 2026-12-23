@@ -1,4 +1,5 @@
 import { PERMISSION_KEYS, ROLE_PERMISSIONS, USER_ROLES } from "@/constants";
+import { isOrgWideRole } from "@/lib/roles";
 
 export type Role = (typeof USER_ROLES)[keyof typeof USER_ROLES];
 export type PermissionKey = (typeof PERMISSION_KEYS)[keyof typeof PERMISSION_KEYS];
@@ -18,6 +19,6 @@ export function canAccessBranch(
   userBranchId: string | null | undefined,
   targetBranchId: string,
 ): boolean {
-  if (role === USER_ROLES.ADMIN) return true;
+  if (isOrgWideRole(role)) return true;
   return Boolean(userBranchId && userBranchId === targetBranchId);
 }

@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { UserAdmin } from "@/components/users/user-admin";
 import { db } from "@/lib/db";
 import { getRequiredSession } from "@/lib/session";
-import { getUserScopeWhere } from "@/lib/scoping";
+import { getUserScopeWhere, requireOrganizationId } from "@/lib/scoping";
 import { getOptionalQuery, SearchParams } from "@/lib/filters/query";
 import { resolvePagePaginationFromParams } from "@/lib/pagination/page";
 import { TableToolbar } from "@/components/shared/table-toolbar";
@@ -40,7 +40,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
     }),
     db.user.count({ where }),
     db.branch.findMany({
-      where: { organizationId: session.organizationId ?? undefined },
+      where: { organizationId: requireOrganizationId(session) },
       orderBy: { name: "asc" },
       select: { id: true, name: true, code: true },
     }),
