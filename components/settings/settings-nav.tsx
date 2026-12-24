@@ -20,12 +20,23 @@ const links = [
   { href: APP_ROUTES.SETTINGS_AUDIT, label: "Audit" },
 ];
 
-export function SettingsNav() {
+export function SettingsNav({
+  showBilling = false,
+  billingOnly = false,
+}: {
+  showBilling?: boolean;
+  billingOnly?: boolean;
+}) {
   const pathname = usePathname();
+  const visible = billingOnly
+    ? showBilling
+      ? [{ href: APP_ROUTES.SETTINGS_BILLING, label: "Billing" }]
+      : []
+    : [...links, ...(showBilling ? [{ href: APP_ROUTES.SETTINGS_BILLING, label: "Billing" }] : [])];
 
   return (
     <nav className="mb-6 flex flex-wrap gap-2 border-b border-navy-100 pb-4">
-      {links.map((link) => (
+      {visible.map((link) => (
         <Link
           key={link.href}
           href={link.href}

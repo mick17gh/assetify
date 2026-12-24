@@ -4,6 +4,7 @@ const sections = [
   { id: "introduction", label: "Introduction" },
   { id: "sign-in-roles", label: "Sign in & roles" },
   { id: "organizations", label: "Organizations & operators" },
+  { id: "billing", label: "Billing" },
   { id: "dashboard", label: "Dashboard" },
   { id: "assets", label: "Assets" },
   { id: "acknowledgements", label: "Custody acknowledgements" },
@@ -104,15 +105,17 @@ export function UsageManualContent() {
         <ul className="list-disc space-y-1 pl-5">
           <li>
             <strong>Super Admin</strong> — Vortex operators. Sign in with the Super Admin account. Enroll service
-            providers and their Platform Admins, manage platform operators, global audit, global feature defaults,
+            providers and their Platform Admins, enroll direct organizations, edit the live price catalog, manage
+            billing accounts and invoices, manage platform operators, global audit, global feature defaults,
             and delete organizations. Can switch into any client organization, including after a provider is
             suspended, for support.
           </li>
           <li>
             <strong>Platform Admin</strong> — Service provider operators. Enroll and suspend only the client
             organizations owned by their provider, create Platform Staff, assign those staff to one or more
-            organizations, switch into provider organizations, and open Provider reports. Cannot manage platform
-            operators, see another provider&apos;s organizations, or hard-delete an organization.
+            organizations, switch into provider organizations, open Provider reports, and view Billing for their
+            provider subscription and invoices. Cannot manage platform operators, see another provider&apos;s
+            organizations, edit prices, or hard-delete an organization.
           </li>
           <li>
             <strong>Platform Staff</strong> — Service provider staff. See only the client organizations assigned to
@@ -138,7 +141,8 @@ export function UsageManualContent() {
           <li>
             <strong>Finance</strong> — view assets, campaigns, exceptions, and documents; open finance-oriented
             reports (executive, portfolio, condition, lifecycle/disposal, exceptions, period depreciation/GL) and
-            export CSV/Excel; no create/edit of assets, campaigns, or exceptions
+            export CSV/Excel; view Billing when the organization is a direct Vortex customer; no create/edit of
+            assets, campaigns, or exceptions
           </li>
         </ul>
         <p>
@@ -148,10 +152,12 @@ export function UsageManualContent() {
 
       <Section id="organizations" title="Organizations & operators">
         <p>
-          Super Admins open <strong>Platform</strong> to enroll a service provider, create that provider&apos;s first
-          Platform Admin, add more operators, deactivate or reactivate operators, review global audit, and set
-          default features for new organizations. Suspending a service provider freezes that provider&apos;s Platform
-          Admins, Platform Staff, and tenant users until the provider is reactivated. Suspend, activate, deactivate,
+          Super Admins open <strong>Platform</strong> to enroll a service provider, enroll a direct organization,
+          create that provider&apos;s first Platform Admin, add more operators, deactivate or reactivate operators,
+          edit pricing, manage billing accounts and invoices, review global audit, and set default features for new
+          organizations. Prices live in the catalog and can be changed at any time; issued invoices keep the amounts
+          from when they were issued. Suspending a service provider freezes that provider&apos;s Platform Admins,
+          Platform Staff, and tenant users until the provider is reactivated. Suspend, activate, deactivate,
           reactivate, and delete actions ask for confirmation before they run.
         </p>
         <p>
@@ -161,6 +167,22 @@ export function UsageManualContent() {
           into an organization, the banner shows which tenant you are working in. Tenant users never see a switcher
           and only see their own organization&apos;s assets, catalogs, users, and reports. Tenant organization
           settings cannot change status.
+        </p>
+      </Section>
+
+      <Section id="billing" title="Billing">
+        <p>
+          Super Admins manage prices on <strong>Platform → Pricing</strong>. Every fee, package band, annual
+          discount, and onboarding charge is editable. <strong>Platform → Billing</strong> shows each provider or
+          direct organization with live usage and the quoted amount. Generate a draft subscription invoice, add an
+          extra charge for cleanup or tagging, then issue, mark paid, or void the invoice.
+        </p>
+        <p>
+          Service providers are billed from active client organizations. Direct organizations are billed from
+          billable asset count. Package bands must stay contiguous from 0 assets upward. Crossing a package band
+          shows <strong>Upgrade due</strong> until the next subscription invoice is issued, and does not block asset
+          work. Platform Admins open <strong>Billing</strong> to see their provider plan and invoices. Direct
+          organization Admins and Finance open <strong>Settings → Billing</strong> or the Billing sidebar link.
         </p>
       </Section>
 
@@ -667,6 +689,11 @@ export function UsageManualContent() {
           </li>
           <li>
             <strong>Audit</strong> — log of important system actions for compliance
+          </li>
+          <li>
+            <strong>Billing</strong> — for direct organizations only. Admins and Finance can view the current
+            package, asset usage, quoted amount, and invoices. Provider-client organizations are billed through
+            their service provider and do not see Vortex wholesale rates.
           </li>
         </ul>
         <p>

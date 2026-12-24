@@ -3,6 +3,7 @@ import { AppShell } from "@/components/shared/app-shell";
 import { APP_ROUTES, SHOW_USAGE_MANUAL } from "@/constants";
 import { isOperatorRole, isTenantRole } from "@/lib/roles";
 import { loadOperatorShell } from "@/lib/operator-shell";
+import { resolveBillingNav } from "@/lib/billing/nav";
 import { getRequiredSession } from "@/lib/session";
 
 export default async function SignedInLayout({ children }: { children: React.ReactNode }) {
@@ -18,9 +19,10 @@ export default async function SignedInLayout({ children }: { children: React.Rea
   }
 
   const operator = isOperatorRole(session.role) ? await loadOperatorShell(session) : undefined;
+  const billingNav = await resolveBillingNav(session);
 
   return (
-    <AppShell role={session.role} showUsageManual={SHOW_USAGE_MANUAL} operator={operator}>
+    <AppShell role={session.role} showUsageManual={SHOW_USAGE_MANUAL} operator={operator} billingNav={billingNav}>
       {children}
     </AppShell>
   );

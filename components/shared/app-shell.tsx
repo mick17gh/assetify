@@ -20,6 +20,7 @@ import {
   Building2,
   Shield,
   FileSpreadsheet,
+  Receipt,
 } from "lucide-react";
 import { OfflineSyncIndicator } from "@/components/shared/offline-sync-indicator";
 import { LogoutButton } from "@/components/shared/logout-button";
@@ -59,6 +60,7 @@ const iconMap = {
   Settings: Settings,
   Organizations: Building2,
   "Provider reports": FileSpreadsheet,
+  Billing: Receipt,
   Platform: Shield,
 } as const;
 
@@ -67,10 +69,12 @@ export function AppShell({
   role,
   showUsageManual = false,
   operator,
+  billingNav = null,
 }: {
   children: React.ReactNode;
   role: Role;
   showUsageManual?: boolean;
+  billingNav?: "provider" | "tenant" | null;
   operator?: {
     organizations: Array<{ id: string; name: string }>;
     activeOrganizationId: string | null;
@@ -81,6 +85,8 @@ export function AppShell({
   const operatorWithoutOrg = Boolean(operator && !operator.activeOrganizationId);
   const links = NAV_LINKS.filter((link) => {
     if (!hasPermission(role, link.permission)) return false;
+    if (link.href === APP_ROUTES.PROVIDER_BILLING) return billingNav === "provider";
+    if (link.href === APP_ROUTES.SETTINGS_BILLING) return billingNav === "tenant";
     if (!operatorWithoutOrg) return true;
     return (
       link.href === APP_ROUTES.ORGANIZATIONS ||

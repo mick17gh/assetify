@@ -12,6 +12,7 @@ import { isOperatorRole, isPlatformAdminRole, isPlatformStaffRole, isSuperAdminR
 import { redirect } from "next/navigation";
 import { APP_ROUTES, USER_ROLES } from "@/constants";
 import { EnrollOrganizationForm } from "@/components/platform/enroll-organization-form";
+import { EnrollDirectOrganizationForm } from "@/components/platform/enroll-direct-organization-form";
 import { CreatePlatformStaffForm } from "@/components/platform/create-platform-staff-form";
 import { AssignStaffOrgsForm } from "@/components/platform/assign-staff-orgs-form";
 import { OrganizationRowActions } from "@/components/platform/organization-row-actions";
@@ -150,6 +151,8 @@ async function OrganizationsContent({ searchParams }: { searchParams: Promise<Se
               <EnrollOrganizationForm />
               <CreatePlatformStaffForm />
             </>
+          ) : isSuperAdmin ? (
+            <EnrollDirectOrganizationForm />
           ) : null
         }
       />

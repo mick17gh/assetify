@@ -1,5 +1,6 @@
 export * from "./asset";
 export * from "./auth";
+export * from "./billing";
 export * from "./depreciation-defaults";
 export * from "./labels";
 export * from "./errors";

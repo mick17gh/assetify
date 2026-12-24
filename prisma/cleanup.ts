@@ -49,6 +49,10 @@ async function main() {
     },
   });
 
+  const { ensurePriceCatalog, ensureDirectHostProvider } = await import("../lib/billing/catalog");
+  await ensurePriceCatalog(db);
+  await ensureDirectHostProvider(db);
+
   console.log(`[Cleanup] Kept migrations and PlatformSetting. Super Admin: ${SUPER_ADMIN_EMAIL}`);
 }
 

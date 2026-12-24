@@ -31,10 +31,12 @@ export const APP_ROUTES = {
   SETTINGS_HEALTH_CHECK: "/settings/health-check",
   SETTINGS_REMINDERS: "/settings/reminders",
   SETTINGS_AUDIT: "/settings/audit",
+  SETTINGS_BILLING: "/settings/billing",
   ACKNOWLEDGEMENTS: "/acknowledgements",
   ORGANIZATIONS: "/organizations",
   PLATFORM: "/platform",
   PROVIDER_REPORTS: "/provider/reports",
+  PROVIDER_BILLING: "/provider/billing",
 } as const;
 
 export const API_ROUTES = {

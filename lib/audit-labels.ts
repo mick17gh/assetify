@@ -56,6 +56,17 @@ const ACTION_LABELS: Record<string, AuditLabel> = {
   "exception.open": { action: "Opened exception", page: "Exceptions", entity: "Exception" },
   "exception.transition": { action: "Updated exception", page: "Exceptions", entity: "Exception" },
   "exception.evidence": { action: "Uploaded exception evidence", page: "Exceptions", entity: "Exception" },
+  "org.enroll.direct": { action: "Enrolled direct organization", page: "Platform", entity: "Organization" },
+  "org.create": { action: "Enrolled organization", page: "Organizations", entity: "Organization" },
+  "billing.catalog.update": { action: "Updated price catalog", page: "Platform", entity: "Price catalog" },
+  "billing.package.create": { action: "Created price package", page: "Platform", entity: "Price package" },
+  "billing.package.update": { action: "Updated price package", page: "Platform", entity: "Price package" },
+  "billing.account.update": { action: "Updated billing account", page: "Platform", entity: "Billing account" },
+  "billing.invoice.generate": { action: "Generated subscription invoice", page: "Platform", entity: "Invoice" },
+  "billing.invoice.extra": { action: "Added extra charge", page: "Platform", entity: "Invoice" },
+  "billing.invoice.issue": { action: "Issued invoice", page: "Platform", entity: "Invoice" },
+  "billing.invoice.paid": { action: "Marked invoice paid", page: "Platform", entity: "Invoice" },
+  "billing.invoice.void": { action: "Voided invoice", page: "Platform", entity: "Invoice" },
 };
 
 const ENTITY_TYPE_LABELS: Record<string, string> = {
@@ -68,6 +79,10 @@ const ENTITY_TYPE_LABELS: Record<string, string> = {
   User: "User",
   DepreciationPolicy: "Policy",
   ReplacementEvaluation: "Replacement",
+  PriceCatalog: "Price catalog",
+  PricePackage: "Price package",
+  BillingAccount: "Billing account",
+  Invoice: "Invoice",
 };
 
 export function describeAuditAction(action: string, entityType: string): AuditLabel {

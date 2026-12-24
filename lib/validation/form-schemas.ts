@@ -30,6 +30,7 @@ import { createRoomSchema, updateRoomSchema } from "./room";
 import { createShelfSchema, updateShelfSchema } from "./shelf";
 import { createUserSchema, updateUserSchema } from "./user";
 import { createVendorSchema, updateVendorSchema } from "./vendor";
+import { extraChargeSchema, updateBillingAccountSchema, updatePriceCatalogSchema, upsertPricePackageSchema } from "./billing";
 import { healthAssessmentSchema } from "./health-check";
 import { recordDisposalSchema } from "./disposal";
 import { z } from "zod";
@@ -105,6 +106,10 @@ export const FORM_SCHEMAS = {
   recordDisposal: recordDisposalSchema,
   workOrder: workOrderSchema,
   recommendDisposal: recommendDisposalSchema,
+  updatePriceCatalog: updatePriceCatalogSchema,
+  upsertPricePackage: upsertPricePackageSchema,
+  updateBillingAccount: updateBillingAccountSchema,
+  extraCharge: extraChargeSchema,
 } as const;
 
 export type FormSchemaName = keyof typeof FORM_SCHEMAS;

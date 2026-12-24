@@ -507,6 +507,13 @@ async function main() {
   });
   console.log("[Seed] Second org admin: admin-b@assetify.com");
 
+  const { ensurePriceCatalog, ensureDirectHostProvider } = await import("../lib/billing/catalog");
+  const { backfillBillingAccounts } = await import("../lib/billing/accounts");
+  await ensurePriceCatalog(db);
+  await ensureDirectHostProvider(db);
+  await backfillBillingAccounts(db);
+  console.log("[Seed] Billing catalog and accounts ready");
+
   const assets = await Promise.all(
     Array.from({ length: 5 }).map((_, index) =>
       db.asset.upsert({
