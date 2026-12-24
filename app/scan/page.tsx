@@ -1,11 +1,10 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { AssetMovementForm } from "@/components/scan/asset-movement-form";
 import { CampaignVerifyPanel } from "@/components/campaigns/campaign-verify-panel";
 import { AssetScanHistories } from "@/components/scan/asset-scan-histories";
 import { AssetScanProfileCard } from "@/components/scan/asset-scan-profile";
+import { AssetScanWorkspace } from "@/components/scan/asset-scan-workspace";
 import { BrandWordmark } from "@/components/shared/brand-wordmark";
-import { pageActionGroupClass } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { APP_ROUTES, PERMISSION_KEYS } from "@/constants";
 import { hasPermission } from "@/lib/permissions";
@@ -66,63 +65,51 @@ export default async function ScanPage({ searchParams }: { searchParams: SearchP
   const showMovementForm = canRecordMovement && data.movementFormOptions;
 
   return (
-    <div className="min-h-screen bg-navy-50 p-4 py-8">
-      <div className="mx-auto max-w-3xl space-y-6">
-        <div className="flex flex-col items-center gap-4">
-          <BrandWordmark />
+    <div className="min-h-dvh overflow-x-clip bg-navy-50">
+      <header className="sticky top-0 z-30 border-b border-navy-100 bg-navy-50/95 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur">
+        <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
+          <BrandWordmark className="text-lg" />
+          <p className="text-xs font-medium tracking-wide text-navy-900/60 uppercase">Asset scan</p>
         </div>
+      </header>
 
-        <div className="space-y-5">
-          <header>
-            <h1 className="text-2xl font-semibold tracking-tight text-navy-900">Asset scan</h1>
-            <p className="mt-1 text-sm text-navy-900/70">
-              {showMovementForm
-                ? "Review this asset and record a movement update."
-                : "View-only asset profile from QR tag scan."}
-            </p>
-          </header>
+      <main className="mx-auto max-w-lg space-y-3 px-4 py-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
+        <AssetScanProfileCard profile={data.profile} />
 
-          <AssetScanProfileCard profile={data.profile} variant={showMovementForm ? "compact" : "full"} />
+        {prompts.map((campaign) => (
+          <CampaignVerifyPanel
+            key={campaign.id}
+            campaignId={campaign.id}
+            campaignName={campaign.name}
+            assetId={data.profile.id}
+            mobile
+          />
+        ))}
 
-          {prompts.map((campaign) => (
-            <CampaignVerifyPanel
-              key={campaign.id}
-              campaignId={campaign.id}
-              campaignName={campaign.name}
-              assetId={data.profile.id}
+        {showMovementForm && data.movementFormOptions ? (
+          <>
+            {hasPermission(session.role, PERMISSION_KEYS.ASSET_READ) ? (
+              <Button variant="outline" asChild className="h-11 w-full cursor-pointer border-navy-200">
+                <Link href={`${APP_ROUTES.ASSETS}/${data.profile.id}`}>View full asset details</Link>
+              </Button>
+            ) : null}
+            <AssetScanWorkspace
+              profile={data.profile}
+              options={data.movementFormOptions}
+              initialLocationType={initialLocationType}
+              initialLocationId={initialLocationId}
+              redirectTo={redirectTo}
             />
-          ))}
-
-          {showMovementForm && data.movementFormOptions ? (
-            <>
-              {hasPermission(session.role, PERMISSION_KEYS.ASSET_READ) ? (
-                <div className={pageActionGroupClass}>
-                  <Button variant="outline" asChild className="cursor-pointer border-navy-200">
-                    <Link href={`${APP_ROUTES.ASSETS}/${data.profile.id}`}>View full asset details</Link>
-                  </Button>
-                </div>
-              ) : null}
-              <AssetMovementForm
-                assetId={data.profile.id}
-                assetLabel={`${data.profile.name} (${data.profile.ain})`}
-                options={data.movementFormOptions}
-                initialLocationType={initialLocationType}
-                initialLocationId={initialLocationId}
-                redirectTo={redirectTo}
-                title="Record movement"
-                showAssetSelect={false}
-              />
-            </>
-          ) : (
-            <>
-              <AssetScanHistories movements={data.movements} statusHistory={data.statusHistory} />
-              <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                Your account does not have permission to record movements. Contact an administrator if you need access.
-              </p>
-            </>
-          )}
-        </div>
-      </div>
+          </>
+        ) : (
+          <>
+            <AssetScanHistories movements={data.movements} statusHistory={data.statusHistory} />
+            <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              Your account does not have permission to record movements. Contact an administrator if you need access.
+            </p>
+          </>
+        )}
+      </main>
     </div>
   );
 }

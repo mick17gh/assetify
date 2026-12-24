@@ -24,6 +24,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 
 export function CampaignVerifyPanel({
   campaignId,
@@ -31,19 +32,27 @@ export function CampaignVerifyPanel({
   assetId,
   branches = [],
   categories = [],
+  mobile = false,
 }: {
   campaignId: string;
   campaignName: string;
   assetId?: string;
   branches?: ReferenceOption[];
   categories?: ReferenceOption[];
+  mobile?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [notFoundOpen, setNotFoundOpen] = useState(false);
   const [notFoundReason, setNotFoundReason] = useState("");
+  const actionButtonClass = mobile ? "h-11 w-full cursor-pointer" : "cursor-pointer";
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-navy-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+    <div
+      className={cn(
+        "flex flex-col gap-3 rounded-lg border border-navy-200 bg-white p-4",
+        mobile ? "gap-4" : "sm:flex-row sm:items-center sm:justify-between",
+      )}
+    >
       <div>
         <p className="text-sm font-medium text-navy-900">Verification campaign</p>
         <p className="mt-1 text-sm text-navy-900/70">
@@ -52,22 +61,26 @@ export function CampaignVerifyPanel({
             : `${campaignName} is active. Record an asset that is not in the register.`}
         </p>
       </div>
-      <div className={pageActionGroupClass}>
+      <div className={mobile ? "grid w-full grid-cols-1 gap-2" : pageActionGroupClass}>
         {assetId ? (
           <>
-            <PendingForm action={verifyAssetAction} schemaName="verifyAsset" successMessage="Verification recorded.">
+            <PendingForm action={verifyAssetAction} schemaName="verifyAsset" successMessage="Verification recorded." className={mobile ? "w-full" : undefined}>
               <input type="hidden" name="campaignId" value={campaignId} />
               <input type="hidden" name="assetId" value={assetId} />
               <input type="hidden" name="outcome" value={VERIFICATION_OUTCOME.VERIFIED} />
-              <SubmitButton idleLabel="Yes, verified" pendingLabel="Saving..." className="cursor-pointer bg-navy-900 hover:bg-navy-950" />
+              <SubmitButton
+                idleLabel="Yes, verified"
+                pendingLabel="Saving..."
+                className={cn(actionButtonClass, "bg-navy-900 hover:bg-navy-950")}
+              />
             </PendingForm>
             <Dialog open={notFoundOpen} onOpenChange={setNotFoundOpen}>
               <DialogTrigger asChild>
-                <Button variant="outline" className="cursor-pointer border-navy-200">
+                <Button variant="outline" className={cn(actionButtonClass, "border-navy-200")}>
                   Not found
                 </Button>
               </DialogTrigger>
-              <DialogContent className="sm:max-w-md">
+              <DialogContent className="max-h-[min(90dvh,40rem)] sm:max-w-md">
                 <DialogHeader>
                   <DialogTitle>Asset not found</DialogTitle>
                   <DialogDescription>A reason is required. Other also needs a note.</DialogDescription>
@@ -107,7 +120,7 @@ export function CampaignVerifyPanel({
                     </div>
                   </DialogBody>
                   <DialogFooter>
-                    <SubmitButton idleLabel="Record not found" pendingLabel="Saving..." className="w-full cursor-pointer sm:w-auto" />
+                    <SubmitButton idleLabel="Record not found" pendingLabel="Saving..." className="h-11 w-full cursor-pointer sm:h-9 sm:w-auto" />
                   </DialogFooter>
                 </PendingForm>
               </DialogContent>
@@ -116,11 +129,11 @@ export function CampaignVerifyPanel({
         ) : null}
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
-            <Button variant="outline" className="cursor-pointer border-navy-200">
+            <Button variant="outline" className={cn(actionButtonClass, "border-navy-200")}>
               {assetId ? "Exception" : "Record unregistered find"}
             </Button>
           </DialogTrigger>
-          <DialogContent className="sm:max-w-lg">
+          <DialogContent className="max-h-[min(90dvh,42rem)] sm:max-w-lg">
             <DialogHeader>
               <DialogTitle>{assetId ? "Record exception" : "Unregistered find"}</DialogTitle>
               <DialogDescription>
@@ -164,7 +177,7 @@ export function CampaignVerifyPanel({
                 <SubmitButton
                   idleLabel="Save"
                   pendingLabel="Saving..."
-                  className="w-full cursor-pointer bg-navy-900 hover:bg-navy-950 sm:w-auto"
+                  className="h-11 w-full cursor-pointer bg-navy-900 hover:bg-navy-950 sm:h-9 sm:w-auto"
                 />
               </DialogFooter>
             </PendingForm>

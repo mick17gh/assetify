@@ -22,6 +22,11 @@ export type AssetScanProfile = {
   custodian: string;
   photoUrl: string | null;
   warrantyExpiry: string;
+  branchId: string;
+  departmentId: string | null;
+  roomId: string | null;
+  shelfId: string | null;
+  custodianId: string | null;
 };
 
 export type MovementHistoryItem = {
@@ -218,6 +223,11 @@ export async function loadAssetScanPageData(
     custodian: asset.custodian?.name ?? "Unassigned",
     photoUrl: asset.photos[0]?.url ?? null,
     warrantyExpiry: asset.warrantyExpiryDate ? asset.warrantyExpiryDate.toLocaleDateString() : "N/A",
+    branchId: asset.branchId,
+    departmentId: asset.departmentId,
+    roomId: asset.roomId,
+    shelfId: asset.shelfId,
+    custodianId: asset.custodianId,
   };
 
   const movementFormOptions =

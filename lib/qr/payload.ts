@@ -57,7 +57,7 @@ export function parseQrScanValue(value: string): QrScanPayload | null {
   }
 
   try {
-    const parsed = new URL(raw);
+    const parsed = raw.startsWith("/") ? new URL(raw, "https://local.invalid") : new URL(raw);
     const assetId = parsed.searchParams.get("asset");
     if (assetId && isCuidLike(assetId)) return { kind: "asset", assetId };
 

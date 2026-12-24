@@ -4,15 +4,19 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { PERMISSION_KEYS } from "@/constants";
 import { db } from "@/lib/db";
 import { assertPermission } from "@/lib/permissions";
+import {
+  ASSET_TAG_HEIGHT,
+  ASSET_TAG_WIDTH,
+  ASSET_TAGS_PER_PAGE,
+  drawAssetTagQr,
+  drawAssetTagText,
+  fitAssetTagLayout,
+} from "@/lib/qr/asset-tag-layout";
 import { buildAssetQrUrl } from "@/lib/qr/payload";
 import { getRequiredSession } from "@/lib/session";
 import { isQrLocationScanningEnabled } from "@/lib/organization-settings";
 
 export const runtime = "nodejs";
-
-const TAG_WIDTH = 220;
-const TAG_HEIGHT = 100;
-const TAGS_PER_PAGE = 20;
 
 function parseAssetIds(url: URL): string[] {
   const single = url.searchParams.get("assetId");
@@ -20,11 +24,7 @@ function parseAssetIds(url: URL): string[] {
     .split(",")
     .map((item) => item.trim())
     .filter(Boolean);
-  return single ? [single] : many.slice(0, TAGS_PER_PAGE);
-}
-
-function truncate(text: string, max = 28): string {
-  return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
+  return single ? [single] : many.slice(0, ASSET_TAGS_PER_PAGE);
 }
 
 export async function GET(request: Request) {
@@ -55,33 +55,40 @@ export async function GET(request: Request) {
     const marginY = 24;
     const gapX = 18;
     const gapY = 14;
-    const pageWidth = marginX * 2 + TAG_WIDTH * 2 + gapX;
-    const pageHeight = marginY * 2 + TAG_HEIGHT * 10 + gapY * 9;
+    const singleTag = assets.length === 1;
+    const columns = singleTag ? 1 : 2;
+    const pageWidth = marginX * 2 + ASSET_TAG_WIDTH * columns + gapX * (columns - 1);
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? requestUrl.origin;
 
     for (const [index, asset] of assets.entries()) {
-      const pageIndex = Math.floor(index / TAGS_PER_PAGE);
-      const withinPage = index % TAGS_PER_PAGE;
-      const col = withinPage % 2;
-      const row = Math.floor(withinPage / 2);
-      while (pdf.getPageCount() <= pageIndex) pdf.addPage([pageWidth, pageHeight]);
+      const pageIndex = Math.floor(index / ASSET_TAGS_PER_PAGE);
+      const withinPage = index % ASSET_TAGS_PER_PAGE;
+      const col = withinPage % columns;
+      const row = Math.floor(withinPage / columns);
+      const pageRows = singleTag ? 1 : Math.ceil(Math.min(assets.length - pageIndex * ASSET_TAGS_PER_PAGE, ASSET_TAGS_PER_PAGE) / columns);
+      const currentPageHeight = marginY * 2 + ASSET_TAG_HEIGHT * pageRows + gapY * Math.max(0, pageRows - 1);
+      while (pdf.getPageCount() <= pageIndex) pdf.addPage([pageWidth, currentPageHeight]);
       const page = pdf.getPage(pageIndex);
 
-      const x = marginX + col * (TAG_WIDTH + gapX);
-      const y = pageHeight - marginY - TAG_HEIGHT - row * (TAG_HEIGHT + gapY);
+      const x = marginX + col * (ASSET_TAG_WIDTH + gapX);
+      const y = currentPageHeight - marginY - ASSET_TAG_HEIGHT - row * (ASSET_TAG_HEIGHT + gapY);
 
-      page.drawRectangle({ x, y, width: TAG_WIDTH, height: TAG_HEIGHT, borderWidth: 1, borderColor: rgb(0.77, 0.82, 0.87) });
+      page.drawRectangle({
+        x,
+        y,
+        width: ASSET_TAG_WIDTH,
+        height: ASSET_TAG_HEIGHT,
+        borderWidth: 1,
+        borderColor: rgb(0.77, 0.82, 0.87),
+      });
 
       const qrValue = buildAssetQrUrl(asset.id, baseUrl);
-      const qrDataUrl = await QRCode.toDataURL(qrValue, { margin: 0, width: 160 });
+      const qrDataUrl = await QRCode.toDataURL(qrValue, { margin: 0, width: 180 });
       const pngBytes = Buffer.from(qrDataUrl.replace(/^data:image\/png;base64,/, ""), "base64");
       const qrImage = await pdf.embedPng(pngBytes);
-      page.drawImage(qrImage, { x: x + 8, y: y + 10, width: 80, height: 80 });
-
-      page.drawText(asset.ain, { x: x + 96, y: y + 70, size: 11, font: fontBold });
-      page.drawText(truncate(asset.name, 30), { x: x + 96, y: y + 52, size: 9, font });
-      page.drawText(`Branch: ${truncate(asset.branch.name, 20)}`, { x: x + 96, y: y + 34, size: 8, font });
-      page.drawText("VortAsset QR Tag", { x: x + 96, y: y + 18, size: 8, font });
+      const layout = fitAssetTagLayout(asset, font, fontBold);
+      drawAssetTagQr(page, qrImage, layout, x, y);
+      drawAssetTagText(page, font, fontBold, layout, x, y);
     }
 
     const buffer = await pdf.save();

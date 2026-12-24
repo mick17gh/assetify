@@ -6,7 +6,7 @@ import { SetupTextField } from "@/components/settings/setup-create-modal";
 import { Label } from "@/components/ui/label";
 import { ACKNOWLEDGEMENT_METHOD, ASSIGNMENT_TYPE, MOVEMENT_TYPE, TRANSFER_REASON } from "@/constants";
 
-export function MovementExtraFields({ movementType }: { movementType: string }) {
+export function MovementExtraFields({ movementType, mobile = false }: { movementType: string; mobile?: boolean }) {
   const [method, setMethod] = useState("");
   const [defer, setDefer] = useState(false);
   const staff = movementType === MOVEMENT_TYPE.STAFF_ASSIGNMENT;
@@ -18,7 +18,7 @@ export function MovementExtraFields({ movementType }: { movementType: string }) 
         <>
           <EnumSelect name="assignmentType" label="Assignment type" labelKey="assignmentType" values={ASSIGNMENT_TYPE} required />
           <SetupTextField name="expectedReturnDate" label="Expected return" type="date" />
-          <label className="flex items-center gap-2 text-sm text-navy-900">
+          <label className={`flex items-center gap-3 text-sm text-navy-900 ${mobile ? "min-h-11" : ""}`}>
             <input
               type="checkbox"
               name="acknowledgementDeferred"
@@ -28,7 +28,7 @@ export function MovementExtraFields({ movementType }: { movementType: string }) 
                 setDefer(event.target.checked);
                 if (event.target.checked) setMethod("");
               }}
-              className="h-4 w-4"
+              className={mobile ? "h-5 w-5" : "h-4 w-4"}
             />
             Defer acknowledgement to assignee inbox
           </label>
@@ -44,8 +44,8 @@ export function MovementExtraFields({ movementType }: { movementType: string }) 
                 required
               />
               {method === ACKNOWLEDGEMENT_METHOD.CHECKBOX ? (
-                <label className="flex items-center gap-2 text-sm text-navy-900">
-                  <input type="checkbox" name="acknowledgementAccepted" value="true" required className="h-4 w-4" />
+                <label className={`flex items-center gap-3 text-sm text-navy-900 ${mobile ? "min-h-11" : ""}`}>
+                  <input type="checkbox" name="acknowledgementAccepted" value="true" required className={mobile ? "h-5 w-5" : "h-4 w-4"} />
                   Assignee accepts custody
                 </label>
               ) : null}

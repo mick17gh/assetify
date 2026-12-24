@@ -115,14 +115,14 @@ export function QrLocationScanner({
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-3 md:grid-cols-2">
-            <Button type="button" variant="outline" className="cursor-pointer border-navy-200" onClick={() => setScannerMode("asset")}>
+            <Button type="button" variant="outline" className="h-11 cursor-pointer border-navy-200" onClick={() => setScannerMode("asset")}>
               <ScanLine className="mr-2 h-4 w-4" />
               Scan asset tag
             </Button>
             <Button
               type="button"
               variant="outline"
-              className="cursor-pointer border-navy-200"
+              className="h-11 cursor-pointer border-navy-200"
               onClick={() => setScannerMode("location")}
               disabled={!assetId}
             >
@@ -142,7 +142,7 @@ export function QrLocationScanner({
                   Stop
                 </Button>
               </div>
-              <video ref={videoRef} className="w-full rounded-md bg-black/80" />
+              <video ref={videoRef} className="aspect-[3/4] w-full rounded-md bg-black/80 object-cover" playsInline muted />
             </div>
           ) : (
             <div className="rounded-lg border border-dashed border-navy-200 p-3 text-sm text-navy-900/70">
@@ -174,7 +174,7 @@ export function QrLocationScanner({
         </CardContent>
       </Card>
 
-      <AssetMovementForm
+        <AssetMovementForm
         assetId={assetId}
         assetLabel={selectedAsset?.label}
         options={options}
@@ -184,6 +184,8 @@ export function QrLocationScanner({
         onAssetIdChange={setAssetId}
         title="Record movement"
         showAssetSelect
+        mobile
+        stickySubmit
       />
     </div>
   );
